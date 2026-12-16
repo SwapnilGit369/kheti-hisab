@@ -188,15 +188,17 @@
             </div>
           </div>
 
-          <!-- HAAL KA KHARCH (FLAT CHRONOLOGICAL EXPENSE LIST) -->
+          <!-- UNIFIED MASTER PASSBOOK (SABHI LEN-DEN) -->
           <div class="space-y-2.5">
             <div class="flex items-center justify-between px-0.5">
-              <div class="flex items-center gap-1.5">
-                <h2 class="text-xs font-extrabold uppercase tracking-wider text-sub">Haal ka Kharch</h2>
-                <span id="feed-filter-badge" class="px-2 py-0.5 rounded-full bg-[#0A3628]/10 text-[#0A3628] text-[10px] font-extrabold">Sabhi Khet</span>
+              <div class="flex items-center gap-1.5 min-w-0">
+                <h2 class="text-xs font-extrabold uppercase tracking-wider text-sub shrink-0">Sabhi Len-Den</h2>
+                <span id="feed-filter-badge" class="px-2 py-0.5 rounded-full bg-[#0A3628]/10 text-[#0A3628] text-[10px] font-extrabold truncate">Active Faslein</span>
               </div>
-              <span id="feed-meta" class="text-[11px] font-extrabold text-sub tabular"></span>
+              <span id="feed-meta" class="text-[11px] font-extrabold text-sub tabular shrink-0"></span>
             </div>
+            <!-- Scope & Type Filter Pills (Sabhi Active Faslein + Kharch + Udhaar Jama + Bikri) -->
+            <div id="feed-filter-bar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
             <div id="home-daily-feed" class="space-y-2"></div>
           </div>
 
@@ -259,6 +261,8 @@
               <option value="Khad-Beej">Khad-Beej</option>
               <option value="Warehouse">Warehouse</option>
               <option value="Majdoori">Majdoori</option>
+              <option value="Mandi">Mandi</option>
+              <option value="Anya">Anya</option>
             </select>
             <button type="submit" class="px-3 py-1.5 rounded-lg bg-amber-300 text-[#7C2D12] text-xs font-extrabold">Save</button>
           </form>
@@ -634,9 +638,11 @@
     let stockSubTab = 'stock';     // 'stock' | 'final'
     let stockSectionFilter = 'all'; // 'all' | 'khet' | 'old'
     let reportFilter = 'all';
-    let expandedReportCatId = null;
     let udhaarRoleFilter = 'all';
     let expandedPartyId = null;
+    let showAllJamaHistory = false;
+    let feedScopeFilter = 'active'; // 'active' (sabhi active khet faslein) | 'all' (stock sahit)
+    let feedTypeFilter = 'all';     // 'all' | 'kharch' | 'jama' | 'bikri'
     let pendingRestoreData = null;
 
     let hisabQ = {
@@ -688,7 +694,7 @@
         { name: 'DAP', bags: '2', bagWt: '50' },
         { name: 'Potash', bags: '0.5', bagWt: '50' }
       ],
-      baltiMode: 'counted', // 'counted' (Mix ke baad gini Balti) | 'by_weight'
+      baltiMode: 'counted', // 'counted' | 'by_weight'
       totalBalti: '9',
       kgPerBalti: '14',
       sprayMode: 'per_bigha', // 'per_bigha' | 'total_tanks'
@@ -781,6 +787,12 @@
       return (state.partyPayments || [])
         .filter(p => p.partyId === partyId)
         .reduce((s, p) => s + Number(p.amount), 0);
+    }
+
+    function partyCashTotal(partyId) {
+      return state.expenses
+        .filter(e => e.partyId === partyId && e.status !== 'udhaar')
+        .reduce((s, e) => s + Number(e.amount), 0);
     }
 
     function partyBalance(partyId) {
@@ -1033,7 +1045,6 @@
     function markCropFinal(cropId) {
       const crop = getCrop(cropId);
       if (!crop) return;
-      // Agar andaza/khula stock tha aur bikri hui hai, to final yield = soldQty (andaza backup mein safe)
       if (crop.qtyUnknown && crop.soldQty > 0) {
         if (crop.estimatedQty == null && crop.totalQty > 0) crop.estimatedQty = crop.totalQty;
         crop.totalQty = crop.soldQty;
@@ -1091,6 +1102,56 @@
       closeSheet();
       renderAll();
       showToast(`${crop.name} delete ho gayi`);
+    }
+
+    function deleteParty(partyId) {
+      const pt = getParty(partyId);
+      if (!pt) return;
+      state.expenses.forEach(e => {
+        if (e.partyId === partyId) {
+          e.partyId = '';
+          if (e.status === 'udhaar') e.status = 'paid';
+        }
+      });
+      state.partyPayments = (state.partyPayments || []).filter(pm => pm.partyId !== partyId);
+      state.parties = state.parties.filter(p => p.id !== partyId);
+      if (expandedPartyId === partyId) expandedPartyId = null;
+      confirmDeleteKey = null;
+      saveState();
+      closeSheet();
+      renderAll();
+      showToast(`${pt.name} delete ho gaya`);
+    }
+
+    function deleteCategory(catId) {
+      const cat = getCat(catId);
+      if (!cat) return;
+      const usedCount = state.expenses.filter(e => e.catId === catId).length;
+      if (usedCount > 0) {
+        showToast(`Is category mein ${usedCount} kharch hain — pehle unhe edit karein ya Hidden karein`);
+        return;
+      }
+      state.categories = state.categories.filter(c => c.id !== catId);
+      confirmDeleteKey = null;
+      saveState();
+      openSettingsSheet('cats');
+      renderAll();
+      showToast(`${cat.name} category delete ho gayi`);
+    }
+
+    function deleteSubCategory(catId, subId) {
+      const cat = getCat(catId);
+      if (!cat) return;
+      const sub = getSub(catId, subId);
+      cat.subs = cat.subs.filter(s => s.id !== subId);
+      state.expenses.forEach(e => {
+        if (e.subId === subId) e.subId = '';
+      });
+      confirmDeleteKey = null;
+      saveState();
+      openSettingsSheet('cats');
+      renderAll();
+      showToast(`${sub ? sub.name : 'Sub-item'} delete ho gaya`);
     }
 
     function toggleExpRow(id) {
@@ -1657,7 +1718,6 @@
       renderKharchSheet();
     }
 
-    // Live calculation helpers (input focus khoye bina sirf result box update karne ke liye)
     function computeCalcKhadView() {
       const count = parseFloat(calcState.layoutCount) || 0;
       const unitObj = LAYOUT_TYPES.find(x => x.key === calcState.layoutType) || LAYOUT_TYPES[2];
@@ -2194,42 +2254,186 @@
       const feed = document.getElementById('home-daily-feed');
       const badge = document.getElementById('feed-filter-badge');
       const meta = document.getElementById('feed-meta');
+      const filterBar = document.getElementById('feed-filter-bar');
 
-      let exps = [...state.expenses];
-      if (selectedPlotId) {
-        const plot = getPlot(selectedPlotId);
-        const cids = state.crops.filter(c => c.plotId === selectedPlotId).map(c => c.id);
-        exps = exps.filter(e => cids.includes(e.cropId));
-        if (badge) badge.textContent = plot ? plot.name : 'Khet';
-      } else {
-        if (badge) badge.textContent = 'Sabhi Khet & Stock';
+      const activeCropIds = new Set(state.crops.filter(c => c.status === 'growing').map(c => c.id));
+      const plotCropIds = selectedPlotId
+        ? new Set(state.crops.filter(c => c.plotId === selectedPlotId).map(c => c.id))
+        : null;
+
+      if (badge) {
+        if (selectedPlotId) {
+          const plot = getPlot(selectedPlotId);
+          badge.textContent = plot ? plot.name : 'Khet';
+        } else {
+          badge.textContent = feedScopeFilter === 'active' ? 'Sabhi Active Faslein' : 'Sabhi (Stock Sahit)';
+        }
       }
 
-      exps.sort((a, b) => new Date(b.date) - new Date(a.date) || (b.id > a.id ? 1 : -1));
-      const sum = exps.reduce((s, e) => s + Number(e.amount), 0);
-      if (meta) meta.textContent = `${exps.length} Entry · ${fmtINR(sum)}`;
+      if (filterBar) {
+        const scopeBtn = !selectedPlotId ? `
+          <button type="button" onclick="feedScopeFilter = feedScopeFilter === 'active' ? 'all' : 'active'; renderDailyFeed()"
+            class="px-2.5 py-1 rounded-full text-[10.5px] font-extrabold whitespace-nowrap border transition ${feedScopeFilter === 'active' ? 'bg-emerald-100 text-[#0A3628] border-emerald-300' : 'bg-slate-800 text-white border-slate-800'}">
+            ${feedScopeFilter === 'active' ? 'Active Khet Faslein' : 'Sabhi + Stock'}
+          </button>
+        ` : '';
 
-      if (!exps.length) {
+        const typePills = [
+          { id: 'all',    label: 'Sabhi Len-Den' },
+          { id: 'kharch', label: 'Kharch' },
+          { id: 'jama',   label: 'Udhaar Jama' },
+          { id: 'bikri',  label: 'Mandi Bikri' }
+        ];
+        filterBar.innerHTML = scopeBtn + typePills.map(tp => `
+          <button type="button" onclick="feedTypeFilter='${tp.id}'; renderDailyFeed()"
+            class="px-2.5 py-1 rounded-full text-[10.5px] font-extrabold whitespace-nowrap border transition ${feedTypeFilter === tp.id ? 'bg-[#0A3628] text-white border-[#0A3628]' : 'bg-card text-sub border-line'}">
+            ${tp.label}
+          </button>
+        `).join('');
+      }
+
+      const unified = [];
+
+      if (feedTypeFilter === 'all' || feedTypeFilter === 'kharch') {
+        state.expenses.forEach(e => {
+          if (plotCropIds && !plotCropIds.has(e.cropId)) return;
+          if (!plotCropIds && feedScopeFilter === 'active' && !activeCropIds.has(e.cropId)) return;
+          unified.push({ kind: 'exp', id: 'exp-' + e.id, date: e.date || TODAY, raw: e });
+        });
+      }
+
+      if (!selectedPlotId && (feedTypeFilter === 'all' || feedTypeFilter === 'jama')) {
+        (state.partyPayments || []).forEach(pm => {
+          unified.push({ kind: 'jama', id: 'pm-' + pm.id, date: pm.date || TODAY, raw: pm });
+        });
+      }
+
+      if (feedTypeFilter === 'all' || feedTypeFilter === 'bikri') {
+        state.crops.forEach(c => {
+          if (plotCropIds && !plotCropIds.has(c.id)) return;
+          if (!plotCropIds && feedScopeFilter === 'active' && c.status !== 'growing') return;
+          (c.sales || []).forEach(s => {
+            unified.push({ kind: 'sale', id: 'sale-' + s.id, date: s.date || TODAY, raw: s, crop: c });
+          });
+        });
+      }
+
+      unified.sort((a, b) => new Date(b.date) - new Date(a.date) || (b.id > a.id ? 1 : -1));
+
+      const kharchSum = unified.filter(x => x.kind === 'exp').reduce((s, x) => s + Number(x.raw.amount), 0);
+      const jamaSum = unified.filter(x => x.kind === 'jama').reduce((s, x) => s + Number(x.raw.amount), 0);
+      const bikriSum = unified.filter(x => x.kind === 'sale').reduce((s, x) => s + Number(x.raw.total), 0);
+
+      if (meta) {
+        if (feedTypeFilter === 'jama') meta.textContent = `${unified.length} Jama · ${fmtINR(jamaSum)}`;
+        else if (feedTypeFilter === 'bikri') meta.textContent = `${unified.length} Bikri · ${fmtINR(bikriSum)}`;
+        else meta.textContent = `${unified.length} Entry · ${fmtINR(kharchSum)}`;
+      }
+
+      if (!unified.length) {
         feed.innerHTML = `
           <div class="bg-card border border-line rounded-2xl p-5 text-center shadow-card">
-            <p class="text-xs font-extrabold text-sub">Abhi koi kharch entry nahi hai</p>
-            <p class="text-[11px] font-medium text-mute mt-0.5">Upar "+ Naya Kharch Likhein" ya beech ke "+" button se entry jodein.</p>
+            <p class="text-xs font-extrabold text-sub">Is filter mein abhi koi entry nahi hai</p>
+            <p class="text-[11px] font-medium text-mute mt-0.5">Upar "+ Naya Kharch Likhein" dabayein ya filter badal kar dekhein.</p>
           </div>
         `;
         return;
       }
 
-      feed.innerHTML = exps.slice(0, 40).map(e => {
+      feed.innerHTML = unified.slice(0, 60).map(item => {
+        const isOpen = expandedExpId === item.id;
+
+        if (item.kind === 'jama') {
+          const pm = item.raw;
+          const pt = getParty(pm.partyId);
+          const delKey = 'feed-pm-' + pm.id;
+          return `
+            <div class="bg-card border border-emerald-300 rounded-2xl shadow-card overflow-hidden transition">
+              <button type="button" onclick="toggleExpRow('${item.id}')" class="w-full p-3 flex items-center gap-2.5 text-left">
+                <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-2">
+                    <p class="text-[13px] font-extrabold text-ink truncate">Udhaar Jama · ${pt ? escHtml(pt.name) : 'Malik'}</p>
+                    <p class="text-[13.5px] font-extrabold text-emerald-800 tabular shrink-0">${fmtINR(pm.amount)}</p>
+                  </div>
+                  <div class="flex items-center justify-between gap-2 mt-0.5">
+                    <p class="text-[10.5px] font-semibold text-sub truncate">${fmtDate(pm.date)} · ${escHtml(pm.mode || 'Cash')}${pm.receiptNo ? ' · #' + escHtml(pm.receiptNo) : ''}</p>
+                    <span class="px-1.5 py-0.5 rounded-md text-[9.5px] font-extrabold bg-emerald-100 text-emerald-900 shrink-0">Chukta / Jama</span>
+                  </div>
+                </div>
+              </button>
+              ${isOpen ? `
+                <div class="px-3 pb-3 pt-2 border-t border-line/70 bg-emerald-50/40 space-y-2 fade-in">
+                  <div class="bg-white rounded-xl px-2.5 py-2 border border-line/60 text-[11px] space-y-0.5">
+                    <p class="font-extrabold text-ink">Malik / Dukan: ${pt ? escHtml(pt.name) + ' (' + escHtml(pt.role) + ')' : 'Party'}</p>
+                    <p class="font-bold text-emerald-800 tabular">Jama Rashi: ${fmtINR(pm.amount)} (${escHtml(pm.mode || 'Cash')})</p>
+                    ${pm.note ? `<p class="font-medium text-sub">Note: ${escHtml(pm.note)}</p>` : ''}
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <button type="button" onclick="openEditPartyPaySheet('${pm.id}')" class="flex-1 py-2 rounded-xl bg-white border border-line text-ink text-xs font-extrabold">Edit Jama</button>
+                    <button type="button" onclick="requestConfirm('${delKey}', () => reversePartyPayment('${pm.id}'))"
+                      class="flex-1 py-2 rounded-xl text-xs font-extrabold transition ${confirmDeleteKey === delKey ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-700 border border-rose-200'}">
+                      ${confirmDeleteKey === delKey ? 'Pakka Reverse?' : 'Delete / Reverse'}
+                    </button>
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }
+
+        if (item.kind === 'sale') {
+          const s = item.raw;
+          const c = item.crop;
+          const delKey = 'feed-sl-' + s.id;
+          return `
+            <div class="bg-card border border-teal-300 rounded-2xl shadow-card overflow-hidden transition">
+              <button type="button" onclick="toggleExpRow('${item.id}')" class="w-full p-3 flex items-center gap-2.5 text-left">
+                <div class="w-10 h-10 rounded-xl bg-teal-100 text-teal-800 flex items-center justify-center shrink-0">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-2">
+                    <p class="text-[13px] font-extrabold text-ink truncate">Mandi Bikri · ${escHtml(cropLabelShort(c))}</p>
+                    <p class="text-[13.5px] font-extrabold text-teal-800 tabular shrink-0">+${fmtINR(s.total)}</p>
+                  </div>
+                  <div class="flex items-center justify-between gap-2 mt-0.5">
+                    <p class="text-[10.5px] font-semibold text-sub truncate">${s.qty} Qtl × ${fmtINR(s.rate)} · ${fmtDate(s.date)}</p>
+                    <span class="px-1.5 py-0.5 rounded-md text-[9.5px] font-extrabold bg-teal-100 text-teal-900 shrink-0">${s.locationType === 'warehouse' ? 'Warehouse se' : 'Ghar se'}</span>
+                  </div>
+                </div>
+              </button>
+              ${isOpen ? `
+                <div class="px-3 pb-3 pt-2 border-t border-line/70 bg-teal-50/35 space-y-2 fade-in">
+                  <div class="bg-white rounded-xl px-2.5 py-2 border border-line/60 text-[11px] space-y-0.5">
+                    <p class="font-extrabold text-ink">${s.qty} Qtl${s.bags ? ` (${s.bags} Bori)` : ''} × ${fmtINR(s.rate)} = ${fmtINR(s.total)}</p>
+                    <p class="font-semibold text-sub">Location: ${s.locationType === 'warehouse' ? 'Warehouse se' : 'Ghar se'}${s.locationLabel ? ' (' + escHtml(s.locationLabel) + ')' : ''}${s.billNo ? ' · #' + escHtml(s.billNo) : ''}</p>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <button type="button" onclick="openEditSaleSheet('${c.id}','${s.id}')" class="flex-1 py-2 rounded-xl bg-white border border-line text-ink text-xs font-extrabold">Edit Bikri</button>
+                    <button type="button" onclick="requestConfirm('${delKey}', () => reverseMandiSale('${c.id}','${s.id}'))"
+                      class="flex-1 py-2 rounded-xl text-xs font-extrabold transition ${confirmDeleteKey === delKey ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-700 border border-rose-200'}">
+                      ${confirmDeleteKey === delKey ? 'Pakka Reverse?' : 'Delete / Reverse'}
+                    </button>
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }
+
+        const e = item.raw;
         const cat = getCat(e.catId) || { name: 'Anya', color: '#475569', bg: '#F1F5F9' };
         const sub = getSub(e.catId, e.subId);
         const crop = getCrop(e.cropId);
         const party = e.partyId ? getParty(e.partyId) : null;
-        const isExp = expandedExpId === e.id;
         const delKey = 'exp-' + e.id;
 
         return `
           <div class="bg-card border border-line rounded-2xl shadow-card overflow-hidden transition">
-            <button type="button" onclick="toggleExpRow('${e.id}')" class="w-full p-3 flex items-center gap-2.5 text-left">
+            <button type="button" onclick="toggleExpRow('${item.id}')" class="w-full p-3 flex items-center gap-2.5 text-left">
               <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style="background:${cat.bg}; color:${cat.color}">
                 ${catSVG(e.catId)}
               </div>
@@ -2240,7 +2444,7 @@
                 </div>
                 <div class="flex items-center justify-between gap-2 mt-0.5">
                   <p class="text-[10.5px] font-semibold text-sub truncate">
-                    ${crop ? escHtml(cropLabelShort(crop)) : 'Kheti'} · ${fmtDate(e.date)}${e.uom !== 'Lumpsum' && e.qty ? ` · ${e.qty} ${e.uom}` : ''}
+                    ${crop ? escHtml(cropLabelShort(crop)) : 'Kheti'} · ${fmtDate(e.date)}${party ? ' · ' + escHtml(party.name) : ''}
                   </p>
                   <span class="px-1.5 py-0.5 rounded-md text-[9.5px] font-extrabold shrink-0 ${e.status === 'udhaar' ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-800'}">
                     ${e.status === 'udhaar' ? 'Udhaar' : 'Cash/UPI'}
@@ -2248,7 +2452,7 @@
                 </div>
               </div>
             </button>
-            ${isExp ? `
+            ${isOpen ? `
               <div class="px-3 pb-3 pt-2 border-t border-line/70 bg-canvas/35 space-y-2 fade-in">
                 <div class="grid grid-cols-2 gap-1.5 text-[11px]">
                   <div class="bg-white rounded-xl px-2.5 py-1.5 border border-line/60">
@@ -2346,7 +2550,6 @@
         return;
       }
 
-      // Active Stock Mein View (2 Clear Sections)
       if (!activeStocks.length) {
         listEl.innerHTML = `
           <div class="bg-card border-2 border-dashed border-emerald-300 rounded-2xl p-6 text-center shadow-card space-y-3">
@@ -2423,7 +2626,6 @@
       const estQty = crop.estimatedQty != null ? Number(crop.estimatedQty) : (crop.qtyUnknown && totalQty > 0 ? totalQty : null);
       const estDiff = (estQty != null && estQty > 0 && soldQty > 0) ? +(soldQty - estQty).toFixed(2) : null;
 
-      // Warehouse calculations
       const whRent = isWh ? cropEstimatedWarehouseRent(crop) : null;
       const whTotalBags = isWh ? (Number(crop.wh.bags) || 0) : 0;
       const whSoldBags = isWh ? cropBagsSold(crop) : 0;
@@ -2433,7 +2635,6 @@
 
       return `
         <div class="bg-card border ${isWh ? 'border-indigo-300' : 'border-line'} rounded-2xl p-3.5 shadow-card space-y-3">
-          <!-- Top Header & Badges -->
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
               <div class="flex items-center gap-1.5 flex-wrap">
@@ -2455,7 +2656,6 @@
             <button type="button" onclick="openEditCropSheet('${crop.id}')" class="px-2.5 py-1 rounded-lg bg-canvas border border-line text-[10.5px] font-extrabold text-sub shrink-0">Edit</button>
           </div>
 
-          <!-- Location & Quantity Box -->
           ${isWh ? `
             <div class="rounded-xl bg-indigo-50/75 border border-indigo-200 p-2.5 space-y-2">
               <div class="flex items-start justify-between gap-2">
@@ -2471,7 +2671,6 @@
                 </div>
               </div>
 
-              <!-- Live Monthly Rent Meter -->
               <div class="bg-white rounded-xl p-2 border border-indigo-200/80 space-y-1.5">
                 <div class="flex items-center justify-between text-[10.5px]">
                   <span class="font-extrabold text-indigo-900">Kiraya Meter (${fmtDurationMonths(whRent.months)})</span>
@@ -2516,7 +2715,6 @@
             </div>
           `}
 
-          <!-- Financial Summary Strip -->
           <div class="grid grid-cols-3 gap-1.5 bg-canvas/70 rounded-xl p-2 text-center border border-line/70">
             <div>
               <p class="text-[9.5px] font-bold text-mute">Kul Lagat</p>
@@ -2534,7 +2732,6 @@
             </div>
           </div>
 
-          <!-- Mandi Bikri History (With Ghar se / Warehouse se Location Badge) -->
           ${sales.length ? `
             <div class="space-y-1.5 pt-1 border-t border-line/70">
               <p class="text-[10px] font-extrabold uppercase tracking-wider text-sub">Bikri History (${sales.length})</p>
@@ -2557,6 +2754,7 @@
                     <div class="flex items-center gap-1.5 shrink-0">
                       <span class="text-xs font-extrabold text-emerald-700 tabular">${fmtINR(s.total)}</span>
                       ${!isFinal ? `
+                        <button type="button" onclick="openEditSaleSheet('${crop.id}','${s.id}')" class="px-1.5 py-1 rounded-lg bg-canvas border border-line text-[9.5px] font-extrabold text-ink">Edit</button>
                         <button type="button" onclick="requestConfirm('${sKey}', () => reverseMandiSale('${crop.id}','${s.id}'))"
                           class="px-1.5 py-1 rounded-lg text-[9.5px] font-extrabold ${confirmDeleteKey === sKey ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-700'}">
                           ${confirmDeleteKey === sKey ? 'Pakka?' : '✕'}
@@ -2569,182 +2767,250 @@
             </div>
           ` : ''}
 
-          <!-- Action Buttons -->
-          ${!isFinal ? `
-            <div class="space-y-1.5 pt-1">
-              <div class="grid ${isWh ? 'grid-cols-3' : 'grid-cols-3'} gap-1.5">
-                <button type="button" onclick="openSaleSheet('${crop.id}')" class="py-2 rounded-xl bg-[#0A3628] text-white text-[11px] font-extrabold shadow-sm">
-                  + Bikri (${isWh ? 'WH' : 'Ghar'})
-                </button>
-                ${isWh ? `
-                  <button type="button" onclick="openWarehouseRentSheet('${crop.id}')" class="py-2 rounded-xl bg-indigo-600 text-white text-[11px] font-extrabold shadow-sm">+ Kiraya</button>
-                ` : `
-                  <button type="button" onclick="openWarehouseShiftSheet('${crop.id}')" class="py-2 rounded-xl bg-indigo-100 text-indigo-900 border border-indigo-300 text-[11px] font-extrabold">WH Shift</button>
-                `}
-                <button type="button" onclick="openKharchSheet('${crop.id}')" class="py-2 rounded-xl bg-canvas border border-line text-ink text-[11px] font-extrabold">+ Kharch</button>
+          ${isWh ? (() => {
+            const rentExps = state.expenses
+              .filter(e => e.cropId === crop.id && (e.isWarehouseRent || e.subId === 's-whr'))
+              .sort((a, b) => new Date(b.date) - new Date(a.date));
+            if (!rentExps.length) return '';
+            return `
+              <div class="space-y-1.5 pt-1 border-t border-line/70">
+                <p class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-900">Jama Kiraya Entries (${rentExps.length})</p>
+                ${rentExps.map(re => {
+                  const rKey = 'whr-' + re.id;
+                  return `
+                    <div class="bg-indigo-50/50 rounded-xl px-2.5 py-2 border border-indigo-200/70 flex items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <p class="text-xs font-extrabold text-indigo-950 truncate">${escHtml(re.note || 'Warehouse Kiraya')}</p>
+                        <p class="text-[10px] font-semibold text-sub">${fmtDate(re.date)} · ${re.status === 'udhaar' ? 'Udhaar' : 'Cash/UPI'}${re.billNo ? ' · #' + escHtml(re.billNo) : ''}</p>
+                      </div>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <span class="text-xs font-extrabold text-indigo-900 tabular">${fmtINR(re.amount)}</span>
+                        <button type="button" onclick="openKharchSheet('${crop.id}','${re.id}')" class="px-1.5 py-1 rounded-lg bg-white border border-line text-[9.5px] font-extrabold text-ink">Edit</button>
+                        <button type="button" onclick="requestConfirm('${rKey}', () => deleteExpense('${re.id}'))"
+                          class="px-1.5 py-1 rounded-lg text-[9.5px] font-extrabold ${confirmDeleteKey === rKey ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-700'}">
+                          ${confirmDeleteKey === rKey ? 'Pakka?' : '✕'}
+                        </button>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
               </div>
+            `;
+          })() : ''}
+
+          ${!isFinal ? `
+            <div class="grid grid-cols-3 gap-1.5 pt-1">
+              <button type="button" onclick="openSaleSheet('${crop.id}')" class="py-2 rounded-xl bg-[#0A3628] text-white text-[11px] font-extrabold shadow-sm">+ Bikri</button>
+              ${isWh
+                ? `<button type="button" onclick="openWarehouseRentSheet('${crop.id}')" class="py-2 rounded-xl bg-indigo-600 text-white text-[11px] font-extrabold shadow-sm">+ Kiraya</button>`
+                : `<button type="button" onclick="openWarehouseShiftSheet('${crop.id}')" class="py-2 rounded-xl bg-indigo-50 text-indigo-900 border border-indigo-200 text-[11px] font-extrabold">WH Shift</button>`}
               <button type="button" onclick="requestConfirm('${finalKey}', () => markCropFinal('${crop.id}'))"
-                class="w-full py-2 rounded-xl text-[11px] font-extrabold transition ${confirmDeleteKey === finalKey ? 'bg-amber-600 text-white' : 'bg-amber-50 text-amber-900 border border-amber-200'}">
-                ${confirmDeleteKey === finalKey ? 'Pakka Hisab Final Karein?' : (isWh ? 'Warehouse Maal Khatam (Hisab Final)' : 'Ghar ka Maal Khatam (Hisab Final)')}
+                class="py-2 rounded-xl text-[11px] font-extrabold transition ${confirmDeleteKey === finalKey ? 'bg-amber-600 text-white' : 'bg-amber-100 text-amber-950 border border-amber-300'}">
+                ${confirmDeleteKey === finalKey ? 'Pakka Final?' : 'Hisab Final'}
               </button>
             </div>
           ` : `
-            <div class="flex items-center justify-between pt-1">
-              <span class="text-[10.5px] font-bold text-sub">Final Tarikh: ${fmtDate(crop.finalDate || TODAY)}</span>
-              <button type="button" onclick="reopenCropToStock('${crop.id}')" class="px-3 py-1.5 rounded-xl bg-canvas border border-line text-[11px] font-extrabold text-ink">Wapas Stock Mein</button>
+            <div class="pt-1">
+              <button type="button" onclick="reopenCropToStock('${crop.id}')" class="w-full py-2 rounded-xl bg-canvas border border-line text-sub text-xs font-extrabold">Wapas Stock Mein Kholein</button>
             </div>
           `}
         </div>
       `;
     }
 
-    // ==================== RENDER: TAB 3 (REPORT) ====================
-    function renderReportTab() {
-      const pillsEl = document.getElementById('report-filter-pills');
-      const donutEl = document.getElementById('report-donut-card');
-      const compEl = document.getElementById('report-khet-compare');
-      const catMgrEl = document.getElementById('report-categories-manage');
+    // ==================== WAREHOUSE KIRAYA SHEET ====================
+    function openWarehouseRentSheet(cropId, soldQtlHint = 0, soldBagsHint = 0) {
+      const c = getCrop(cropId);
+      if (!c || !c.wh) return;
+      const whRent = cropEstimatedWarehouseRent(c);
+      const approxMonths = whRent.months || 1;
+      const defQty = soldQtlHint > 0
+        ? (c.wh.rateBasis === 'bori' && soldBagsHint > 0 ? soldBagsHint : soldQtlHint)
+        : (c.wh.rateBasis === 'bori' ? (Number(c.wh.bags) || 0) : (Number(c.totalQty) || 0));
+      const defRate = Number(c.wh.monthlyRate) || 0;
+      const defAmt = Math.round(approxMonths * defQty * defRate);
 
-      const pillItems = [{ id: 'all', label: 'Sabhi Faslein' }].concat(
-        state.crops.map(c => ({ id: c.id, label: cropLabelShort(c) }))
-      );
-      if (reportFilter !== 'all' && !getCrop(reportFilter)) reportFilter = 'all';
-
-      pillsEl.innerHTML = pillItems.map(p => `
-        <button type="button" onclick="reportFilter='${p.id}'; expandedReportCatId=null; renderReportTab()"
-          class="px-3 py-1.5 rounded-full text-[11px] font-extrabold whitespace-nowrap transition ${reportFilter === p.id ? 'bg-amber-300 text-[#0A3628]' : 'bg-white/15 text-emerald-100'}">
-          ${escHtml(p.label)}
-        </button>
-      `).join('');
-
-      const scopedExps = reportFilter === 'all' ? state.expenses : state.expenses.filter(e => e.cropId === reportFilter);
-      const total = scopedExps.reduce((s, e) => s + Number(e.amount), 0);
-
-      const catTotals = {};
-      scopedExps.forEach(e => { catTotals[e.catId] = (catTotals[e.catId] || 0) + Number(e.amount); });
-      const rankedCats = Object.entries(catTotals)
-        .map(([cid, amt]) => ({ cat: getCat(cid) || { id: cid, name: 'Anya', color: '#64748B', bg: '#F1F5F9', subs: [] }, amt }))
-        .sort((a, b) => b.amt - a.amt);
-
-      // Donut SVG
-      let offset = 0;
-      const r = 46;
-      const circ = 2 * Math.PI * r;
-      const segs = rankedCats.map(item => {
-        const frac = total > 0 ? item.amt / total : 0;
-        const len = frac * circ;
-        const seg = `<circle cx="60" cy="60" r="${r}" fill="none" stroke="${item.cat.color}" stroke-width="16" stroke-dasharray="${len} ${circ}" stroke-dashoffset="${-offset}" transform="rotate(-90 60 60)"/>`;
-        offset += len;
-        return seg;
-      }).join('');
-
-      donutEl.innerHTML = `
-        <div class="bg-card border border-line rounded-2xl p-4 shadow-card space-y-3.5">
-          <div class="flex items-center gap-4">
-            <div class="relative w-[120px] h-[120px] shrink-0">
-              <svg viewBox="0 0 120 120" class="w-full h-full">
-                <circle cx="60" cy="60" r="${r}" fill="none" stroke="#E2EDE6" stroke-width="16"/>
-                ${segs}
-              </svg>
-              <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-2">
-                <span class="text-[9.5px] font-bold text-mute">Kul Kharch</span>
-                <span class="text-[13px] font-extrabold text-ink tabular">${fmtINR(total)}</span>
-              </div>
+      openSheet(`Warehouse Kiraya — ${c.wh.name}`, `
+        <form onsubmit="submitWarehouseRent(event, '${c.id}')" class="space-y-3">
+          <div class="rounded-xl bg-indigo-50 border border-indigo-200 p-2.5 flex items-center justify-between text-xs">
+            <div>
+              <p class="font-extrabold text-indigo-950">${escHtml(c.name)} (${fmtDurationMonths(approxMonths)})</p>
+              <p class="text-[10.5px] font-semibold text-indigo-800">Jama: ${fmtINR(whRent.paid)} · Andaza Baki: ${fmtINR(whRent.pending)}</p>
             </div>
-            <div class="flex-1 min-w-0 space-y-1.5">
-              ${rankedCats.length ? rankedCats.slice(0, 5).map(item => {
-                const pct = total > 0 ? Math.round((item.amt / total) * 100) : 0;
-                return `
-                  <div class="flex items-center justify-between gap-2 text-xs">
-                    <span class="flex items-center gap-1.5 min-w-0">
-                      <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${item.cat.color}"></span>
-                      <span class="font-bold text-ink truncate">${escHtml(item.cat.name)}</span>
-                    </span>
-                    <span class="font-extrabold text-sub tabular shrink-0">${pct}%</span>
-                  </div>
-                `;
-              }).join('') : `<p class="text-xs font-semibold text-sub">Abhi koi kharch data nahi hai.</p>`}
+            <span class="px-2 py-1 rounded-lg bg-white border border-indigo-200 font-extrabold text-indigo-900 tabular">${fmtINR(defRate)}/Mah</span>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-extrabold text-sub mb-1">Bhugtan ka Tarika Chunein</label>
+            <input type="hidden" id="wr-mode" value="monthly">
+            <div class="grid grid-cols-3 gap-1.5">
+              <button type="button" id="wr-m-monthly" onclick="setWhRentMode('monthly', ${approxMonths})" class="py-2 rounded-xl text-[10.5px] font-extrabold border bg-indigo-700 text-white border-indigo-700">Mahina-wise</button>
+              <button type="button" id="wr-m-yearly" onclick="setWhRentMode('yearly', ${approxMonths})" class="py-2 rounded-xl text-[10.5px] font-extrabold border bg-canvas text-sub border-line">Saal-wise (12m)</button>
+              <button type="button" id="wr-m-nikasi" onclick="setWhRentMode('nikasi', ${approxMonths})" class="py-2 rounded-xl text-[10.5px] font-extrabold border bg-canvas text-sub border-line">Nikasi Final</button>
             </div>
           </div>
 
-          ${rankedCats.length ? `
-            <div class="space-y-1.5 pt-2 border-t border-line/70">
-              ${rankedCats.map(item => {
-                const pct = total > 0 ? Math.round((item.amt / total) * 100) : 0;
-                const isOpen = expandedReportCatId === item.cat.id;
-                const subMap = {};
-                scopedExps.filter(e => e.catId === item.cat.id).forEach(e => {
-                  const s = getSub(item.cat.id, e.subId);
-                  const nm = s ? s.name : item.cat.name;
-                  subMap[nm] = (subMap[nm] || 0) + Number(e.amount);
-                });
+          <div class="grid grid-cols-3 gap-1.5">
+            <div>
+              <label class="block text-[9.5px] font-bold text-sub mb-0.5">Kul Mahine</label>
+              <input type="number" step="0.5" id="wr-months" value="1" oninput="recalcWhRent()" class="w-full bg-canvas border border-line rounded-xl px-2.5 py-2 text-xs font-extrabold tabular">
+            </div>
+            <div>
+              <label class="block text-[9.5px] font-bold text-sub mb-0.5">${c.wh.rateBasis === 'bori' ? 'Bori' : 'Quintal'}</label>
+              <input type="number" step="0.01" id="wr-qty" value="${defQty}" oninput="recalcWhRent()" class="w-full bg-canvas border border-line rounded-xl px-2.5 py-2 text-xs font-extrabold tabular">
+            </div>
+            <div>
+              <label class="block text-[9.5px] font-bold text-sub mb-0.5">Rate (₹/Mah)</label>
+              <input type="number" step="0.5" id="wr-rate" value="${defRate}" oninput="recalcWhRent()" class="w-full bg-canvas border border-line rounded-xl px-2.5 py-2 text-xs font-extrabold tabular">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-extrabold text-sub mb-1">Kul Kiraya Rashi (₹) *</label>
+              <input type="number" step="1" required id="wr-amt" value="${defAmt > 0 ? Math.round(1 * defQty * defRate) : ''}" class="w-full bg-emerald-50 border border-emerald-400 rounded-xl px-3 py-2.5 text-sm font-extrabold tabular text-[#0A3628]">
+            </div>
+            <div>
+              <label class="block text-[11px] font-extrabold text-sub mb-1">Bhugtan Status</label>
+              <select id="wr-status" onchange="document.getElementById('wr-party-box').classList.toggle('hidden', this.value!=='udhaar')" class="w-full bg-canvas border border-line rounded-xl px-2.5 py-2.5 text-xs font-extrabold">
+                <option value="paid">Cash / UPI Diye</option>
+                <option value="udhaar">Warehouse Khate Udhaar</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="wr-party-box" class="hidden">
+            <label class="block text-[10.5px] font-bold text-amber-900 mb-1">Warehouse Malik Chunein</label>
+            <select id="wr-party" class="w-full bg-amber-50 border border-amber-300 rounded-xl px-3 py-2 text-xs font-extrabold">
+              <option value="__auto__">${escHtml(c.wh.name)} (Auto-Link)</option>
+              ${state.parties.map(p => `<option value="${p.id}">${escHtml(p.name)} (${p.role})</option>`).join('')}
+            </select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10.5px] font-bold text-sub mb-1">Tarikh</label>
+              <input type="date" id="wr-date" value="${TODAY}" class="w-full bg-canvas border border-line rounded-xl px-2.5 py-2 text-xs font-bold">
+            </div>
+            <div>
+              <label class="block text-[10.5px] font-bold text-sub mb-1">Receipt No.</label>
+              <input type="text" id="wr-bill" value="${escHtml(c.wh.receiptNo || '')}" class="w-full bg-canvas border border-line rounded-xl px-2.5 py-2 text-xs font-bold">
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[10.5px] font-bold text-sub mb-1">Note (Optional)</label>
+            <input type="text" id="wr-note" placeholder="e.g. 2025-26 saal ka kiraya" class="w-full bg-canvas border border-line rounded-xl px-3 py-2 text-xs font-bold">
+          </div>
+
+          <button type="submit" class="w-full py-3 rounded-xl bg-indigo-700 text-white text-sm font-extrabold shadow-sm">Warehouse Kiraya Save Karein</button>
+        </form>
+      `);
+    }
+
+    // ==================== RENDER: TAB 3 (KHARCH REPORT) ====================
+    function renderReportTab() {
+      const pillsEl = document.getElementById('report-filter-pills');
+      const donutEl = document.getElementById('report-donut-card');
+      const khetCmpEl = document.getElementById('report-khet-compare');
+      const catMgrEl = document.getElementById('report-categories-manage');
+
+      const filterOpts = [
+        { id: 'all', label: 'Sabhi Faslein' },
+        { id: 'active', label: 'Sirf Active Faslein' },
+        ...state.crops.map(c => ({ id: c.id, label: cropLabelShort(c) }))
+      ];
+
+      pillsEl.innerHTML = filterOpts.map(f => `
+        <button type="button" onclick="reportFilter='${f.id}'; renderReportTab()"
+          class="px-3 py-1 rounded-full text-[11px] font-extrabold whitespace-nowrap transition ${reportFilter === f.id ? 'bg-amber-300 text-[#0A3628]' : 'bg-white/15 text-emerald-100'}">
+          ${escHtml(f.label)}
+        </button>
+      `).join('');
+
+      const activeIds = new Set(state.crops.filter(c => c.status === 'growing').map(c => c.id));
+      const exps = state.expenses.filter(e => {
+        if (reportFilter === 'all') return true;
+        if (reportFilter === 'active') return activeIds.has(e.cropId);
+        return e.cropId === reportFilter;
+      });
+      const total = exps.reduce((s, e) => s + Number(e.amount), 0);
+
+      const catTotals = state.categories.map(cat => {
+        const cExps = exps.filter(e => e.catId === cat.id);
+        const amt = cExps.reduce((s, e) => s + Number(e.amount), 0);
+        return { cat, amt, cnt: cExps.length };
+      }).filter(x => x.amt > 0).sort((a, b) => b.amt - a.amt);
+
+      donutEl.innerHTML = `
+        <div class="bg-card border border-line rounded-2xl p-4 shadow-card space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-[11px] font-bold text-sub">Kul Chuna Hua Kharch</p>
+              <p class="text-2xl font-extrabold text-[#0A3628] tabular">${fmtINR(total)}</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-[#0A3628] text-xs font-extrabold">${exps.length} Entries</span>
+          </div>
+          ${catTotals.length ? `
+            <div class="w-full h-3 rounded-full bg-canvas overflow-hidden flex">
+              ${catTotals.map(x => `<div style="width:${total > 0 ? (x.amt / total) * 100 : 0}%; background:${x.cat.color}" class="h-full"></div>`).join('')}
+            </div>
+            <div class="space-y-2 pt-1">
+              ${catTotals.map(x => {
+                const pct = total > 0 ? Math.round((x.amt / total) * 100) : 0;
                 return `
-                  <div class="rounded-xl border border-line/70 bg-white overflow-hidden">
-                    <button type="button" onclick="expandedReportCatId = expandedReportCatId === '${item.cat.id}' ? null : '${item.cat.id}'; renderReportTab()"
-                      class="w-full px-3 py-2 flex items-center justify-between gap-2 text-left">
-                      <span class="flex items-center gap-2 min-w-0">
-                        <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${item.cat.color}"></span>
-                        <span class="text-xs font-extrabold text-ink truncate">${escHtml(item.cat.name)}</span>
-                      </span>
-                      <span class="text-xs font-extrabold text-ink tabular shrink-0">${fmtINR(item.amt)} <span class="text-mute font-bold">(${pct}%)</span></span>
-                    </button>
-                    ${isOpen ? `
-                      <div class="px-3 pb-2.5 pt-1 border-t border-line/60 bg-canvas/40 space-y-1">
-                        ${Object.entries(subMap).sort((a,b) => b[1]-a[1]).map(([sn, sa]) => `
-                          <div class="flex items-center justify-between text-[11px] font-bold text-sub">
-                            <span>${escHtml(sn)}</span>
-                            <span class="text-ink tabular">${fmtINR(sa)}</span>
-                          </div>
-                        `).join('')}
-                      </div>
-                    ` : ''}
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="flex items-center gap-2 font-extrabold text-ink">
+                      <span class="w-3 h-3 rounded-full" style="background:${x.cat.color}"></span>
+                      ${escHtml(x.cat.name)} <span class="text-mute font-semibold">(${x.cnt})</span>
+                    </span>
+                    <span class="font-extrabold text-ink tabular">${fmtINR(x.amt)} <span class="text-sub font-bold">(${pct}%)</span></span>
                   </div>
                 `;
               }).join('')}
             </div>
-          ` : ''}
+          ` : '<p class="text-xs font-semibold text-mute text-center py-3">Abhi is filter mein koi kharch nahi hai.</p>'}
         </div>
       `;
 
-      // Khet-wise comparison
-      const khetStats = state.plots.map((p, idx) => {
-        const cids = state.crops.filter(c => c.plotId === p.id).map(c => c.id);
-        const amt = state.expenses.filter(e => cids.includes(e.cropId)).reduce((s, e) => s + Number(e.amount), 0);
-        const bg = areaToBigha(p.area, p.unit) || 1;
-        return { p, theme: getKhetTheme(p, idx), amt, perBg: Math.round(amt / bg) };
-      });
-      const maxKhetAmt = Math.max(1, ...khetStats.map(k => k.amt));
-
-      compEl.innerHTML = `
+      khetCmpEl.innerHTML = `
         <div class="flex items-center justify-between">
           <h3 class="text-xs font-extrabold uppercase tracking-wider text-sub">Khet-wise Lagat Tulna</h3>
-          <span class="text-[10.5px] font-bold text-mute">Prati Bigha</span>
+          <span class="text-[10.5px] font-bold text-mute">Prati Bigha Hisab</span>
         </div>
-        ${khetStats.length ? khetStats.map(k => `
-          <div class="space-y-1">
-            <div class="flex items-center justify-between text-xs">
-              <span class="font-extrabold text-ink">${escHtml(k.p.name)} <span class="text-mute font-semibold">(${k.p.area} ${k.p.unit})</span></span>
-              <span class="font-extrabold text-ink tabular">${fmtINR(k.amt)} <span class="text-emerald-700 font-bold">(${fmtINR(k.perBg)}/Bg)</span></span>
+        ${state.plots.length ? state.plots.map((p, idx) => {
+          const th = getKhetTheme(p, idx);
+          const cids = state.crops.filter(c => c.plotId === p.id).map(c => c.id);
+          const amt = state.expenses.filter(e => cids.includes(e.cropId)).reduce((s, e) => s + Number(e.amount), 0);
+          const bg = areaToBigha(p.area, p.unit) || 1;
+          return `
+            <div class="bg-canvas/60 rounded-xl p-2.5 border border-line/80 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2.5 h-7 rounded-full shrink-0" style="background:${th.accent}"></span>
+                <div class="min-w-0">
+                  <p class="text-xs font-extrabold text-ink truncate">${escHtml(p.name)}</p>
+                  <p class="text-[10px] font-semibold text-sub">${fmtAreaDual(p.area, p.unit)}</p>
+                </div>
+              </div>
+              <div class="text-right shrink-0">
+                <p class="text-xs font-extrabold text-ink tabular">${fmtINR(amt)}</p>
+                <p class="text-[10px] font-bold text-emerald-700 tabular">${fmtINR(Math.round(amt / bg))} / Bg</p>
+              </div>
             </div>
-            <div class="w-full h-2 rounded-full bg-canvas overflow-hidden">
-              <div class="h-full rounded-full transition-all" style="width:${Math.round((k.amt / maxKhetAmt) * 100)}%; background:${k.theme.accent}"></div>
-            </div>
-          </div>
-        `).join('') : `<p class="text-xs font-semibold text-sub">Khet add karne par yahan khet-wise lagat tulna dikhegi.</p>`}
+          `;
+        }).join('') : '<p class="text-xs font-semibold text-mute">Koi khet darj nahi hai.</p>'}
       `;
 
       catMgrEl.innerHTML = `
         <div class="flex items-center justify-between">
-          <div>
-            <h3 class="text-xs font-extrabold uppercase tracking-wider text-sub">Categories & UOM Master</h3>
-            <p class="text-[11px] font-semibold text-mute mt-0.5">${state.categories.filter(c => !c.hidden).length} Active Categories</p>
-          </div>
-          <button type="button" onclick="openSettingsSheet('cats')" class="px-3 py-1.5 rounded-xl bg-[#0A3628] text-white text-xs font-extrabold">Manage Karein</button>
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-sub">Categories & Items</h3>
+          <button type="button" onclick="openSettingsSheet('cats')" class="px-2.5 py-1 rounded-lg bg-[#0A3628] text-white text-[11px] font-extrabold">Edit / Manage</button>
         </div>
+        <p class="text-[11px] font-semibold text-sub">Kul ${state.categories.length} Categories · ${getAllSubs().length} Kaam/Samaan items active hain.</p>
       `;
     }
 
-    // ==================== RENDER: TAB 4 (UDHAAR KHATA) ====================
+    // ==================== RENDER: TAB 4 (UDHAAR & COMPLETE PARTY LEDGER) ====================
     function renderUdhaarTab() {
       const heroAmt = document.getElementById('udhaar-hero-amt');
       const heroSub = document.getElementById('udhaar-hero-sub');
@@ -2752,11 +3018,12 @@
       const listEl = document.getElementById('udhaar-party-list');
 
       const totalBaki = totalPendingUdhaar();
+      const totalChukta = (state.partyPayments || []).reduce((s, p) => s + Number(p.amount), 0);
       const bakiCount = state.parties.filter(p => partyBalance(p.id) > 0).length;
       if (heroAmt) heroAmt.textContent = fmtINR(totalBaki);
-      if (heroSub) heroSub.textContent = `${bakiCount} Party ka hisab baki · Kul ${state.parties.length} Malik/Dukan/Warehouse`;
+      if (heroSub) heroSub.textContent = `${bakiCount} Party Baki · Kul Udhaar Jama: ${fmtINR(totalChukta)}`;
 
-      const roles = ['all', 'Tractor', 'Khad-Beej', 'Warehouse', 'Majdoori'];
+      const roles = ['all', 'Tractor', 'Khad-Beej', 'Warehouse', 'Majdoori', 'Mandi', 'Anya'];
       pillsEl.innerHTML = roles.map(r => `
         <button type="button" onclick="udhaarRoleFilter='${r}'; renderUdhaarTab()"
           class="px-3 py-1.5 rounded-full text-[11px] font-extrabold whitespace-nowrap border transition ${udhaarRoleFilter === r ? 'bg-[#7C2D12] text-white border-[#7C2D12]' : 'bg-card text-sub border-line'}">
@@ -2766,11 +3033,59 @@
 
       const parties = state.parties
         .filter(p => udhaarRoleFilter === 'all' || p.role === udhaarRoleFilter)
-        .map(p => ({ p, udh: partyUdhaarTotal(p.id), paid: partyPaidTotal(p.id), bal: partyBalance(p.id) }))
-        .sort((a, b) => b.bal - a.bal);
+        .map(p => ({
+          p,
+          udh: partyUdhaarTotal(p.id),
+          paid: partyPaidTotal(p.id),
+          cash: partyCashTotal(p.id),
+          bal: partyBalance(p.id)
+        }))
+        .sort((a, b) => b.bal - a.bal || (b.udh + b.cash) - (a.udh + a.cash));
+
+      const allJamaSorted = [...(state.partyPayments || [])].sort((a, b) => new Date(b.date) - new Date(a.date));
+      const jamaBannerHtml = `
+        <div class="bg-card border border-emerald-300 rounded-2xl shadow-card overflow-hidden">
+          <button type="button" onclick="showAllJamaHistory = !showAllJamaHistory; renderUdhaarTab()" class="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left bg-emerald-50/70">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-6 h-6 rounded-lg bg-emerald-600 text-white flex items-center justify-center text-xs font-extrabold shrink-0">✓</span>
+              <div class="min-w-0">
+                <p class="text-xs font-extrabold text-emerald-950 truncate">Sabhi Chukta / Jama History (${allJamaSorted.length})</p>
+                <p class="text-[10px] font-bold text-emerald-800 tabular">Ab tak kul jama kiye: ${fmtINR(totalChukta)}</p>
+              </div>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-white border border-emerald-300 text-[10.5px] font-extrabold text-emerald-900 shrink-0">
+              ${showAllJamaHistory ? 'Band Karein' : 'Dekhein'}
+            </span>
+          </button>
+          ${showAllJamaHistory ? `
+            <div class="p-3 border-t border-emerald-200 space-y-1.5 bg-white fade-in">
+              ${allJamaSorted.length ? allJamaSorted.map(pm => {
+                const pt = getParty(pm.partyId);
+                const pKey = 'allpm-' + pm.id;
+                return `
+                  <div class="bg-emerald-50/60 rounded-xl px-2.5 py-2 border border-emerald-200 flex items-center justify-between gap-2 text-xs">
+                    <div class="min-w-0">
+                      <p class="font-extrabold text-ink truncate">${pt ? escHtml(pt.name) : 'Party'} · ${escHtml(pm.mode || 'Cash')}${pm.receiptNo ? ' · #' + escHtml(pm.receiptNo) : ''}</p>
+                      <p class="text-[10px] font-semibold text-sub">${fmtDate(pm.date)}${pm.note ? ' · ' + escHtml(pm.note) : ''}</p>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <span class="font-extrabold text-emerald-800 tabular">${fmtINR(pm.amount)}</span>
+                      <button type="button" onclick="openEditPartyPaySheet('${pm.id}')" class="px-1.5 py-0.5 rounded bg-white border border-line text-[9.5px] font-extrabold text-ink">Edit</button>
+                      <button type="button" onclick="requestConfirm('${pKey}', () => reversePartyPayment('${pm.id}'))"
+                        class="px-1.5 py-0.5 rounded text-[9.5px] font-extrabold ${confirmDeleteKey === pKey ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-700'}">
+                        ${confirmDeleteKey === pKey ? 'Pakka?' : '✕'}
+                      </button>
+                    </div>
+                  </div>
+                `;
+              }).join('') : '<p class="text-xs font-semibold text-mute text-center py-2">Abhi koi udhaar jama entry nahi hai.</p>'}
+            </div>
+          ` : ''}
+        </div>
+      `;
 
       if (!parties.length) {
-        listEl.innerHTML = `
+        listEl.innerHTML = jamaBannerHtml + `
           <div class="bg-card border border-line rounded-2xl p-6 text-center shadow-card space-y-1.5">
             <p class="text-sm font-extrabold text-ink">Koi Malik / Dukan / Warehouse nahi mila</p>
             <p class="text-xs font-semibold text-sub">Upar "+ Naya Malik" se Tractor malik, Krishi Kendra ya Warehouse jodein.</p>
@@ -2779,10 +3094,18 @@
         return;
       }
 
-      listEl.innerHTML = parties.map(({ p, udh, paid, bal }) => {
+      listEl.innerHTML = jamaBannerHtml + parties.map(({ p, udh, paid, cash, bal }) => {
         const isOpen = expandedPartyId === p.id;
         const bills = state.expenses.filter(e => e.partyId === p.id && e.status === 'udhaar').sort((a, b) => new Date(b.date) - new Date(a.date));
+        const cashBills = state.expenses.filter(e => e.partyId === p.id && e.status !== 'udhaar').sort((a, b) => new Date(b.date) - new Date(a.date));
         const pays = (state.partyPayments || []).filter(x => x.partyId === p.id).sort((a, b) => new Date(b.date) - new Date(a.date));
+        const ptDelKey = 'pt-' + p.id;
+        const totalGivenToParty = paid + cash;
+
+        const summaryParts = [];
+        if (udh > 0) summaryParts.push(`Udhaar: ${fmtINR(udh)}`);
+        if (paid > 0) summaryParts.push(`Jama: ${fmtINR(paid)}`);
+        if (cash > 0) summaryParts.push(`Cash/UPI: ${fmtINR(cash)}`);
 
         return `
           <div class="bg-card border ${bal > 0 ? 'border-amber-300' : 'border-line'} rounded-2xl shadow-card overflow-hidden">
@@ -2793,40 +3116,38 @@
                   <span class="px-1.5 py-0.5 rounded bg-canvas border border-line text-[9.5px] font-extrabold text-sub shrink-0">${escHtml(p.role)}</span>
                 </div>
                 <p class="text-[11px] font-semibold text-sub mt-0.5 tabular">
-                  Udhaar: ${fmtINR(udh)} · Jama: ${fmtINR(paid)}
+                  ${summaryParts.length ? summaryParts.join(' · ') : 'Abhi koi len-den nahi'}
                 </p>
               </button>
-              <div class="text-right shrink-0 flex items-center gap-2">
+              <div class="text-right shrink-0 flex items-center gap-1.5">
                 <div>
                   <p class="text-[14px] font-extrabold tabular ${bal > 0 ? 'text-[#92400E]' : 'text-emerald-700'}">${bal > 0 ? fmtINR(bal) : 'Chukta'}</p>
-                  <p class="text-[9.5px] font-bold text-mute">${bal > 0 ? 'Dena Baki' : '₹0 Baki'}</p>
+                  <p class="text-[9.5px] font-bold text-mute tabular">${bal > 0 ? 'Dena Baki' : (totalGivenToParty > 0 ? `Kul Diye ${fmtINR(totalGivenToParty)}` : '₹0 Baki')}</p>
                 </div>
+                <button type="button" onclick="openEditPartySheet('${p.id}')" class="px-2 py-1.5 rounded-xl bg-canvas border border-line text-[10.5px] font-extrabold text-ink">Edit</button>
                 ${bal > 0 ? `<button type="button" onclick="openPartyPaySheet('${p.id}')" class="px-2.5 py-1.5 rounded-xl bg-[#7C2D12] text-white text-[11px] font-extrabold shadow-sm">Jama</button>` : ''}
               </div>
             </div>
 
             ${isOpen ? `
               <div class="px-3.5 pb-3.5 pt-2.5 border-t border-line/70 bg-canvas/40 space-y-2.5 fade-in">
-                <div class="space-y-1.5">
-                  <p class="text-[10px] font-extrabold uppercase tracking-wider text-sub">Udhaar Bills (${bills.length})</p>
-                  ${bills.map(e => {
-                    const sub = getSub(e.catId, e.subId);
-                    const cr = getCrop(e.cropId);
-                    return `
-                      <div class="bg-white rounded-xl px-2.5 py-2 border border-line/70 flex items-center justify-between gap-2 text-xs">
-                        <div class="min-w-0">
-                          <p class="font-extrabold text-ink truncate">${sub ? escHtml(sub.name) : 'Kaam'} · ${cr ? escHtml(cr.name) : ''}</p>
-                          <p class="text-[10px] font-semibold text-sub">${fmtDate(e.date)}${e.billNo ? ' · #' + escHtml(e.billNo) : ''}</p>
-                        </div>
-                        <span class="font-extrabold text-amber-900 tabular shrink-0">${fmtINR(e.amount)}</span>
-                      </div>
-                    `;
-                  }).join('') || '<p class="text-xs font-semibold text-mute">Koi udhaar bill nahi</p>'}
+                <div class="flex items-center justify-between gap-2 bg-white rounded-xl px-2.5 py-2 border border-line/70">
+                  <div class="min-w-0">
+                    <p class="text-[10.5px] font-extrabold text-ink">${escHtml(p.name)} · ${escHtml(p.role)}</p>
+                    ${p.phone || p.notes ? `<p class="text-[10px] font-semibold text-sub truncate">${p.phone ? escHtml(p.phone) : ''}${p.phone && p.notes ? ' · ' : ''}${p.notes ? escHtml(p.notes) : ''}</p>` : ''}
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" onclick="openEditPartySheet('${p.id}')" class="px-2.5 py-1 rounded-lg bg-canvas border border-line text-[10.5px] font-extrabold text-ink">Edit Malik</button>
+                    <button type="button" onclick="requestConfirm('${ptDelKey}', () => deleteParty('${p.id}'))"
+                      class="px-2.5 py-1 rounded-lg text-[10.5px] font-extrabold ${confirmDeleteKey === ptDelKey ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-700 border border-rose-200'}">
+                      ${confirmDeleteKey === ptDelKey ? 'Pakka Del?' : 'Del'}
+                    </button>
+                  </div>
                 </div>
 
                 ${pays.length ? `
                   <div class="space-y-1.5">
-                    <p class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800">Jama Payments (${pays.length})</p>
+                    <p class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800">1. Udhaar Jama / Chukta Payments (${pays.length} · ${fmtINR(paid)})</p>
                     ${pays.map(pm => {
                       const pKey = 'pm-' + pm.id;
                       return `
@@ -2836,10 +3157,63 @@
                             <p class="text-[10px] font-semibold text-emerald-800">${fmtDate(pm.date)}${pm.note ? ' · ' + escHtml(pm.note) : ''}</p>
                           </div>
                           <div class="flex items-center gap-1.5 shrink-0">
-                            <span class="font-extrabold text-emerald-800 tabular">-${fmtINR(pm.amount)}</span>
+                            <span class="font-extrabold text-emerald-800 tabular">${fmtINR(pm.amount)}</span>
+                            <button type="button" onclick="openEditPartyPaySheet('${pm.id}')" class="px-1.5 py-0.5 rounded bg-white border border-emerald-300 text-[9.5px] font-extrabold text-ink">Edit</button>
                             <button type="button" onclick="requestConfirm('${pKey}', () => reversePartyPayment('${pm.id}'))"
                               class="px-1.5 py-0.5 rounded text-[9.5px] font-extrabold ${confirmDeleteKey === pKey ? 'bg-rose-600 text-white' : 'bg-white text-rose-700 border border-rose-200'}">
                               ${confirmDeleteKey === pKey ? 'Pakka?' : '✕'}
+                            </button>
+                          </div>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                ` : ''}
+
+                <div class="space-y-1.5">
+                  <p class="text-[10px] font-extrabold uppercase tracking-wider text-sub">2. Udhaar Bills (${bills.length} · ${fmtINR(udh)})</p>
+                  ${bills.map(e => {
+                    const sub = getSub(e.catId, e.subId);
+                    const cr = getCrop(e.cropId);
+                    const bKey = 'ubill-' + e.id;
+                    return `
+                      <div class="bg-white rounded-xl px-2.5 py-2 border border-line/70 flex items-center justify-between gap-2 text-xs">
+                        <div class="min-w-0">
+                          <p class="font-extrabold text-ink truncate">${sub ? escHtml(sub.name) : 'Kaam'} · ${cr ? escHtml(cr.name) : ''}</p>
+                          <p class="text-[10px] font-semibold text-sub">${fmtDate(e.date)}${e.billNo ? ' · #' + escHtml(e.billNo) : ''}</p>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                          <span class="font-extrabold text-amber-900 tabular">${fmtINR(e.amount)}</span>
+                          <button type="button" onclick="openKharchSheet('${e.cropId}','${e.id}')" class="px-1.5 py-0.5 rounded bg-canvas border border-line text-[9.5px] font-extrabold text-ink">Edit</button>
+                          <button type="button" onclick="requestConfirm('${bKey}', () => deleteExpense('${e.id}'))"
+                            class="px-1.5 py-0.5 rounded text-[9.5px] font-extrabold ${confirmDeleteKey === bKey ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-700'}">
+                            ${confirmDeleteKey === bKey ? 'Pakka?' : '✕'}
+                          </button>
+                        </div>
+                      </div>
+                    `;
+                  }).join('') || '<p class="text-xs font-semibold text-mute">Koi udhaar bill nahi</p>'}
+                </div>
+
+                ${cashBills.length ? `
+                  <div class="space-y-1.5">
+                    <p class="text-[10px] font-extrabold uppercase tracking-wider text-teal-800">3. Seedha Cash / UPI Kharid (${cashBills.length} · ${fmtINR(cash)})</p>
+                    ${cashBills.map(e => {
+                      const sub = getSub(e.catId, e.subId);
+                      const cr = getCrop(e.cropId);
+                      const cKey = 'cbill-' + e.id;
+                      return `
+                        <div class="bg-teal-50/60 rounded-xl px-2.5 py-2 border border-teal-200 flex items-center justify-between gap-2 text-xs">
+                          <div class="min-w-0">
+                            <p class="font-extrabold text-ink truncate">${sub ? escHtml(sub.name) : 'Kharid'} · ${cr ? escHtml(cr.name) : ''}</p>
+                            <p class="text-[10px] font-semibold text-sub">${fmtDate(e.date)} · Cash/UPI${e.billNo ? ' · #' + escHtml(e.billNo) : ''}</p>
+                          </div>
+                          <div class="flex items-center gap-1.5 shrink-0">
+                            <span class="font-extrabold text-teal-900 tabular">${fmtINR(e.amount)}</span>
+                            <button type="button" onclick="openKharchSheet('${e.cropId}','${e.id}')" class="px-1.5 py-0.5 rounded bg-white border border-line text-[9.5px] font-extrabold text-ink">Edit</button>
+                            <button type="button" onclick="requestConfirm('${cKey}', () => deleteExpense('${e.id}'))"
+                              class="px-1.5 py-0.5 rounded text-[9.5px] font-extrabold ${confirmDeleteKey === cKey ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-700'}">
+                              ${confirmDeleteKey === cKey ? 'Pakka?' : '✕'}
                             </button>
                           </div>
                         </div>
@@ -2852,6 +3226,128 @@
           </div>
         `;
       }).join('');
+    }
+
+    function openEditPartySheet(partyId) {
+      const pt = getParty(partyId);
+      if (!pt) return;
+      const roles = ['Tractor', 'Khad-Beej', 'Warehouse', 'Majdoori', 'Mandi', 'Anya'];
+      const delKey = 'ed-pt-' + pt.id;
+      const linkedExps = state.expenses.filter(e => e.partyId === pt.id).length;
+
+      openSheet(`Malik / Party Edit — ${pt.name}`, `
+        <form onsubmit="submitEditParty(event, '${pt.id}')" class="space-y-3">
+          <div>
+            <label class="block text-[11px] font-extrabold text-sub mb-1">Malik / Dukan / Warehouse ka Naam *</label>
+            <input type="text" required id="ep-name" value="${escHtml(pt.name)}" class="w-full bg-canvas border border-line rounded-xl px-3 py-2.5 text-sm font-extrabold">
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-extrabold text-sub mb-1">Prakar / Type *</label>
+              <select id="ep-role" class="w-full bg-canvas border border-line rounded-xl px-3 py-2.5 text-xs font-extrabold">
+                ${roles.map(r => `<option value="${r}" ${pt.role === r ? 'selected' : ''}>${r}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-extrabold text-sub mb-1">Mobile No. (Optional)</label>
+              <input type="tel" id="ep-phone" value="${escHtml(pt.phone || '')}" placeholder="e.g. 98260..." class="w-full bg-canvas border border-line rounded-xl px-3 py-2.5 text-xs font-bold">
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] font-extrabold text-sub mb-1">Gaon / Note (Optional)</label>
+            <input type="text" id="ep-notes" value="${escHtml(pt.notes || '')}" placeholder="e.g. Mandi Road dukan" class="w-full bg-canvas border border-line rounded-xl px-3 py-2.5 text-xs font-bold">
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-[#0A3628] text-white text-sm font-extrabold shadow-cta">Badlav Save Karein</button>
+
+          <div class="pt-2 border-t border-line">
+            <button type="button" onclick="if(confirmDeleteKey==='${delKey}'){deleteParty('${pt.id}');}else{confirmDeleteKey='${delKey}'; openEditPartySheet('${pt.id}');}"
+              class="w-full py-2.5 rounded-xl text-xs font-extrabold transition ${confirmDeleteKey === delKey ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-700 border border-rose-200'}">
+              ${confirmDeleteKey === delKey ? `Pakka Delete? (${linkedExps} entries se party hat jayegi)` : 'Malik / Party Delete Karein'}
+            </button>
+          </div>
+        </form>
+      `);
+    }
+
+    function submitEditParty(e, partyId) {
+      e.preventDefault();
+      const pt = getParty(partyId);
+      if (!pt) return;
+      const name = (document.getElementById('ep-name').value || '').trim();
+      if (!name) return;
+      pt.name = name;
+      pt.role = document.getElementById('ep-role').value || pt.role || 'Tractor';
+      pt.phone = (document.getElementById('ep-phone').value || '').trim();
+      pt.notes = (document.getElementById('ep-notes').value || '').trim();
+      saveState();
+      closeSheet();
+      renderAll();
+      showToast(`${pt.name} update ho gaya!`);
+    }
+
+    function openEditPartyPaySheet(paymentId) {
+      const pm = (state.partyPayments || []).find(x => x.id === paymentId);
+      if (!pm) return;
+      const pt = getParty(pm.partyId);
+      const delKey = 'ed-pm-' + pm.id;
+
+      openSheet(`Jama Payment Edit${pt ? ' — ' + pt.name : ''}`, `
+        <form onsubmit="submitEditPartyPayment(event, '${pm.id}')" class="space-y-3">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-extrabold text-sub mb-1">Jama Rashi (₹) *</label>
+              <input type="number" step="1" required id="epp-amt" value="${pm.amount}" class="w-full bg-canvas border border-line rounded-xl px-3 py-2.5 text-sm font-extrabold tabular">
+            </div>
+            <div>
+              <label class="block text-[11px] font-extrabold text-sub mb-1">Tarikh</label>
+              <input type="date" id="epp-date" value="${pm.date || TODAY}" class="w-full bg-canvas border border-line rounded-xl px-3 py-2.5 text-xs font-bold">
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-extrabold text-sub mb-1">Tarika</label>
+              <select id="epp-mode" class="w-full bg-canvas border border-line rounded-xl px-3 py-2.5 text-xs font-bold">
+                <option value="Cash" ${pm.mode === 'Cash' ? 'selected' : ''}>Cash</option>
+                <option value="UPI" ${pm.mode === 'UPI' ? 'selected' : ''}>UPI</option>
+                <option value="Bank" ${pm.mode === 'Bank' ? 'selected' : ''}>Bank Transfer</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-extrabold text-sub mb-1">Parchi / UTR No.</label>
+              <input type="text" id="epp-rec" value="${escHtml(pm.receiptNo || '')}" placeholder="Optional" class="w-full bg-canvas border border-line rounded-xl px-3 py-2.5 text-xs font-bold">
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] font-extrabold text-sub mb-1">Note (Optional)</label>
+            <input type="text" id="epp-note" value="${escHtml(pm.note || '')}" class="w-full bg-canvas border border-line rounded-xl px-3 py-2.5 text-xs font-bold">
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-[#0A3628] text-white text-sm font-extrabold shadow-cta">Payment Update Karein</button>
+
+          <div class="pt-2 border-t border-line">
+            <button type="button" onclick="if(confirmDeleteKey==='${delKey}'){reversePartyPayment('${pm.id}'); closeSheet();}else{confirmDeleteKey='${delKey}'; openEditPartyPaySheet('${pm.id}');}"
+              class="w-full py-2.5 rounded-xl text-xs font-extrabold transition ${confirmDeleteKey === delKey ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-700 border border-rose-200'}">
+              ${confirmDeleteKey === delKey ? 'Pakka Reverse / Delete?' : 'Payment Entry Delete Karein'}
+            </button>
+          </div>
+        </form>
+      `);
+    }
+
+    function submitEditPartyPayment(e, paymentId) {
+      e.preventDefault();
+      const pm = (state.partyPayments || []).find(x => x.id === paymentId);
+      if (!pm) return;
+      const amount = parseFloat(document.getElementById('epp-amt').value) || 0;
+      if (amount <= 0) return;
+      pm.amount = amount;
+      pm.date = document.getElementById('epp-date').value || pm.date || TODAY;
+      pm.mode = document.getElementById('epp-mode').value || 'Cash';
+      pm.receiptNo = (document.getElementById('epp-rec').value || '').trim();
+      pm.note = (document.getElementById('epp-note').value || '').trim();
+      saveState();
+      closeSheet();
+      renderAll();
+      showToast('Jama payment update ho gaya!');
     }
 
     function submitUdhaarParty(e) {
@@ -3044,7 +3540,6 @@
             </div>
           </div>
 
-          <!-- Optional Fasal Banawat (Watta / Naali / Row) -->
           <div class="rounded-2xl bg-emerald-50/75 border border-emerald-200 p-3 space-y-2">
             <div class="flex items-center justify-between">
               <label class="text-[11px] font-extrabold text-[#0A3628]">Fasal ki Banawat (Khaad/Spray Calc ke liye)</label>
@@ -3299,7 +3794,6 @@
             </div>
           </div>
 
-          <!-- Ghar Section -->
           <div id="hv-ghar-box" class="rounded-2xl bg-teal-50/70 border border-teal-200 p-3 space-y-2.5">
             <label class="flex items-center gap-2 text-xs font-extrabold text-teal-950">
               <input type="checkbox" id="hv-unk" checked onchange="document.getElementById('hv-qty-lbl').textContent = this.checked ? 'Andaza Wajan (Qtl — Optional)' : 'Pakka Wajan (Qtl) *'" class="w-4 h-4 accent-[#0A3628]">
@@ -3317,7 +3811,6 @@
             </div>
           </div>
 
-          <!-- Warehouse Section -->
           <div id="hv-wh-box" class="hidden rounded-2xl bg-indigo-50/75 border border-indigo-200 p-3 space-y-2">
             <div class="grid grid-cols-2 gap-2">
               <input type="text" id="hv-wh-name" placeholder="Warehouse ka Naam *" class="bg-white border border-line rounded-xl px-2.5 py-2 text-xs font-bold">
@@ -3453,7 +3946,6 @@
             </div>
           </div>
 
-          <!-- Ghar Old Stock -->
           <div id="os-ghar-box" class="rounded-2xl bg-teal-50/75 border border-teal-200 p-3 space-y-2.5">
             <label class="flex items-center gap-2 text-xs font-extrabold text-teal-950">
               <input type="checkbox" id="os-unk" checked class="w-4 h-4 accent-[#0A3628]">
@@ -3471,7 +3963,6 @@
             </div>
           </div>
 
-          <!-- Warehouse Old Stock -->
           <div id="os-wh-box" class="hidden rounded-2xl bg-indigo-50/75 border border-indigo-200 p-3 space-y-2">
             <div class="grid grid-cols-2 gap-2">
               <div>
@@ -3606,7 +4097,6 @@
 
       state.crops.push(newCrop);
 
-      // Agar pehle se kuch warehouse kiraya jama ho chuka hai to uski entry record karein
       if (prevPaidRent > 0) {
         state.expenses.push({
           id: 'exp-wh-' + Date.now(),
@@ -3728,7 +4218,6 @@
         c.totalQty = +(qtl + (c.soldQty || 0)).toFixed(2);
         c.wh = whObj;
       } else {
-        // Deduct from Ghar stock if Ghar had known/estimated qty
         if (c.totalQty > 0) {
           c.totalQty = Math.max(c.soldQty || 0, +(c.totalQty - qtl).toFixed(2));
         }
@@ -3769,7 +4258,6 @@
 
       openSheet(`Mandi Bikri — ${c.name}`, `
         <form onsubmit="submitSale(event, '${c.id}')" class="space-y-3">
-          <!-- Explicit Location Selector: Ghar se vs Warehouse se -->
           <div class="rounded-2xl bg-canvas/75 border border-line p-3 space-y-2">
             <label class="block text-[11px] font-extrabold text-ink">Maal Kis Location se Nikala? *</label>
             <input type="hidden" id="sl-loctype" value="${isWh ? 'warehouse' : 'ghar'}">
@@ -3786,7 +4274,6 @@
             <input type="text" id="sl-loclabel" value="${escHtml(defLocLabel)}" placeholder="Location detail (e.g. Ghar Godown ya Block-B)" class="w-full bg-white border border-line rounded-xl px-3 py-2 text-xs font-bold">
           </div>
 
-          <!-- Bags field (shown when Warehouse se) -->
           <div id="sl-bags-wrap" class="${isWh ? '' : 'hidden'} bg-indigo-50/70 border border-indigo-200 rounded-xl p-2.5 flex items-center justify-between gap-2">
             <div class="min-w-0">
               <p class="text-[11px] font-extrabold text-indigo-950">Warehouse se Kitni Bori Nikali?</p>
@@ -3895,103 +4382,124 @@
       }
     }
 
-    // ==================== WAREHOUSE KIRAYA SHEET (MONTHLY / YEARLY / NIKASI) ====================
-    function openWarehouseRentSheet(cropId, nikasiQty = '', nikasiBags = '') {
+    function openEditSaleSheet(cropId, saleId) {
       const c = getCrop(cropId);
-      if (!c || !c.wh) return;
-      const info = cropEstimatedWarehouseRent(c);
-      const isBori = c.wh.rateBasis === 'bori';
-      const defBasisQty = nikasiQty || nikasiBags
-        ? (isBori ? (nikasiBags || c.wh.bags || 0) : (nikasiQty || c.totalQty || 0))
-        : (isBori ? (c.wh.bags || 0) : (c.totalQty || 0));
-      const defMode = (nikasiQty || nikasiBags) ? 'nikasi' : 'monthly';
-      const defMonths = defMode === 'nikasi' ? info.months : 1;
+      if (!c || !c.sales) return;
+      const s = c.sales.find(x => x.id === saleId);
+      if (!s) return;
+      const isWhSale = s.locationType === 'warehouse';
+      const delKey = 'ed-sl-' + s.id;
 
-      const whParties = state.parties.filter(p => p.role === 'Warehouse');
-      const allParties = [...whParties, ...state.parties.filter(p => p.role !== 'Warehouse')];
-
-      openSheet(`Warehouse Kiraya — ${c.name}`, `
-        <form onsubmit="submitWarehouseRent(event, '${c.id}')" class="space-y-3">
-          <div class="rounded-xl bg-indigo-50 border border-indigo-200 p-3 space-y-1.5">
-            <div class="flex items-center justify-between text-xs">
-              <span class="font-extrabold text-indigo-950">${escHtml(c.wh.name)}</span>
-              <span class="font-bold text-indigo-800">${fmtDurationMonths(info.months)}</span>
+      openSheet(`Mandi Bikri Edit — ${c.name}`, `
+        <form onsubmit="submitEditSale(event, '${c.id}', '${s.id}')" class="space-y-3">
+          <div class="rounded-2xl bg-canvas/75 border border-line p-3 space-y-2">
+            <label class="block text-[11px] font-extrabold text-ink">Maal Kis Location se Nikala? *</label>
+            <input type="hidden" id="esl-loctype" value="${isWhSale ? 'warehouse' : 'ghar'}">
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" id="esl-btn-ghar" onclick="toggleEditSaleLocation('ghar')"
+                class="py-2 rounded-xl border-2 text-xs font-extrabold ${!isWhSale ? 'border-teal-600 bg-teal-50 text-teal-900' : 'border-line bg-white text-sub'}">
+                Ghar se
+              </button>
+              <button type="button" id="esl-btn-wh" onclick="toggleEditSaleLocation('warehouse')"
+                class="py-2 rounded-xl border-2 text-xs font-extrabold ${isWhSale ? 'border-indigo-600 bg-indigo-50 text-indigo-900' : 'border-line bg-white text-sub'}">
+                Warehouse se
+              </button>
             </div>
-            <div class="grid grid-cols-3 gap-1 text-center pt-1.5 border-t border-indigo-200/80 text-[11px]">
-              <div><p class="text-[9px] text-mute font-bold">Andaza Kul</p><p class="font-extrabold text-ink tabular">${fmtINR(info.estTotal)}</p></div>
-              <div class="border-x border-indigo-200"><p class="text-[9px] text-mute font-bold">Ab Tak Jama</p><p class="font-extrabold text-emerald-700 tabular">${fmtINR(info.paid)}</p></div>
-              <div><p class="text-[9px] text-mute font-bold">Baki (~)</p><p class="font-extrabold text-amber-800 tabular">${fmtINR(info.pending)}</p></div>
-            </div>
+            <input type="text" id="esl-loclabel" value="${escHtml(s.locationLabel || '')}" placeholder="Location detail" class="w-full bg-white border border-line rounded-xl px-3 py-2 text-xs font-bold">
           </div>
 
-          <!-- 3 Flexible Payment Tarike -->
-          <div>
-            <label class="block text-[11px] font-extrabold text-sub mb-1">Kiraya Jama Tarika</label>
-            <input type="hidden" id="wr-mode" value="${defMode}">
-            <div class="grid grid-cols-3 gap-1.5">
-              <button type="button" id="wr-m-monthly" onclick="setWhRentMode('monthly', ${info.months})" class="py-2 rounded-xl text-[10.5px] font-extrabold border ${defMode==='monthly'?'bg-indigo-700 text-white border-indigo-700':'bg-canvas text-sub border-line'}">Mahina-wise</button>
-              <button type="button" id="wr-m-yearly" onclick="setWhRentMode('yearly', ${info.months})" class="py-2 rounded-xl text-[10.5px] font-extrabold border ${defMode==='yearly'?'bg-indigo-700 text-white border-indigo-700':'bg-canvas text-sub border-line'}">Saal-wise (12m)</button>
-              <button type="button" id="wr-m-nikasi" onclick="setWhRentMode('nikasi', ${info.months})" class="py-2 rounded-xl text-[10.5px] font-extrabold border ${defMode==='nikasi'?'bg-indigo-700 text-white border-indigo-700':'bg-canvas text-sub border-line'}">Nikasi Final</button>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-3 gap-1.5">
-            <div>
-              <label class="block text-[9.5px] font-bold text-sub mb-0.5">Kitne Mahine</label>
-              <input type="number" step="0.5" id="wr-months" value="${defMonths}" oninput="recalcWhRent()" class="w-full bg-canvas border border-line rounded-xl px-2.5 py-2 text-xs font-extrabold tabular">
-            </div>
-            <div>
-              <label class="block text-[9.5px] font-bold text-sub mb-0.5">${isBori ? 'Kitni Bori' : 'Kitne Qtl'}</label>
-              <input type="number" step="0.01" id="wr-qty" value="${defBasisQty}" oninput="recalcWhRent()" class="w-full bg-canvas border border-line rounded-xl px-2.5 py-2 text-xs font-extrabold tabular">
-            </div>
-            <div>
-              <label class="block text-[9.5px] font-bold text-sub mb-0.5">Rate (₹/Mah)</label>
-              <input type="number" step="0.5" id="wr-rate" value="${c.wh.monthlyRate || ''}" oninput="recalcWhRent()" class="w-full bg-canvas border border-line rounded-xl px-2.5 py-2 text-xs font-extrabold tabular">
-            </div>
+          <div id="esl-bags-wrap" class="${isWhSale ? '' : 'hidden'} bg-indigo-50/70 border border-indigo-200 rounded-xl p-2.5 flex items-center justify-between gap-2">
+            <p class="text-[11px] font-extrabold text-indigo-950">Warehouse Bori Nikali</p>
+            <input type="number" step="1" id="esl-bags" value="${s.bags || ''}" placeholder="Bori" class="w-24 bg-white border border-indigo-300 rounded-xl px-2.5 py-2 text-xs font-extrabold tabular">
           </div>
 
           <div class="grid grid-cols-2 gap-2">
             <div>
-              <label class="block text-[11px] font-extrabold text-sub mb-1">Asli Jama Kiraya (₹) *</label>
-              <input type="number" step="1" required id="wr-amt" value="${Math.round(defMonths * defBasisQty * (c.wh.monthlyRate || 0)) || ''}" class="w-full bg-emerald-50 border border-emerald-400 rounded-xl px-3 py-2.5 text-sm font-extrabold text-[#0A3628] tabular">
+              <label class="block text-[11px] font-extrabold text-sub mb-1">Asli Tula Wajan (Qtl) *</label>
+              <input type="number" step="0.01" required id="esl-qty" value="${s.qty}" oninput="updateEditSalePreview()" class="w-full bg-canvas border border-line rounded-xl px-3 py-2.5 text-sm font-extrabold tabular">
             </div>
             <div>
-              <label class="block text-[11px] font-extrabold text-sub mb-1">Tarikh</label>
-              <input type="date" id="wr-date" value="${TODAY}" class="w-full bg-canvas border border-line rounded-xl px-3 py-2.5 text-xs font-bold">
+              <label class="block text-[11px] font-extrabold text-sub mb-1">Mandi Bhav (₹ / Qtl) *</label>
+              <input type="number" step="1" required id="esl-rate" value="${s.rate}" oninput="updateEditSalePreview()" class="w-full bg-canvas border border-line rounded-xl px-3 py-2.5 text-sm font-extrabold tabular">
             </div>
           </div>
 
-          <!-- Paid vs Udhaar -->
+          <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3 flex items-center justify-between">
+            <span class="text-xs font-bold text-emerald-900">Kul Bikri Rashi</span>
+            <span id="esl-total-prev" class="text-lg font-extrabold text-[#0A3628] tabular">${fmtINR(s.total)}</span>
+          </div>
+
           <div class="grid grid-cols-2 gap-2">
             <div>
-              <label class="block text-[10.5px] font-extrabold text-sub mb-1">Bhugtan</label>
-              <select id="wr-status" onchange="document.getElementById('wr-party-wrap').classList.toggle('hidden', this.value!=='udhaar')" class="w-full bg-canvas border border-line rounded-xl px-2.5 py-2 text-xs font-extrabold">
-                <option value="paid">Cash / UPI Diye</option>
-                <option value="udhaar">Warehouse Udhaar</option>
-              </select>
+              <label class="block text-[11px] font-extrabold text-sub mb-1">Bikri Tarikh</label>
+              <input type="date" id="esl-date" value="${s.date || TODAY}" class="w-full bg-canvas border border-line rounded-xl px-3 py-2 text-xs font-bold">
             </div>
             <div>
-              <label class="block text-[10.5px] font-extrabold text-sub mb-1">Bill / Parchi No.</label>
-              <input type="text" id="wr-bill" value="${escHtml(c.wh.receiptNo || '')}" placeholder="Optional" class="w-full bg-canvas border border-line rounded-xl px-2.5 py-2 text-xs font-bold">
+              <label class="block text-[11px] font-extrabold text-sub mb-1">Mandi Parchi No.</label>
+              <input type="text" id="esl-bill" value="${escHtml(s.billNo || '')}" placeholder="Optional" class="w-full bg-canvas border border-line rounded-xl px-3 py-2 text-xs font-bold">
             </div>
           </div>
 
-          <div id="wr-party-wrap" class="hidden">
-            <label class="block text-[10.5px] font-extrabold text-sub mb-1">Warehouse Malik (Udhaar Khata)</label>
-            <select id="wr-party" class="w-full bg-amber-50 border border-amber-300 rounded-xl px-3 py-2 text-xs font-extrabold">
-              <option value="__auto__">+ Auto Banayein: ${escHtml(c.wh.name)}</option>
-              ${allParties.map(p => `<option value="${p.id}">${escHtml(p.name)} (${p.role})</option>`).join('')}
-            </select>
-          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-[#0A3628] text-white text-sm font-extrabold shadow-cta">Bikri Update Karein</button>
 
-          <div>
-            <label class="block text-[10.5px] font-bold text-sub mb-1">Note (Saal / Period likh sakte hain)</label>
-            <input type="text" id="wr-note" placeholder="e.g. Saal-1 kiraya / Nikasi settlement" class="w-full bg-canvas border border-line rounded-xl px-3 py-2 text-xs font-bold">
+          <div class="pt-2 border-t border-line">
+            <button type="button" onclick="if(confirmDeleteKey==='${delKey}'){reverseMandiSale('${c.id}','${s.id}'); closeSheet();}else{confirmDeleteKey='${delKey}'; openEditSaleSheet('${c.id}','${s.id}');}"
+              class="w-full py-2.5 rounded-xl text-xs font-extrabold transition ${confirmDeleteKey === delKey ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-700 border border-rose-200'}">
+              ${confirmDeleteKey === delKey ? 'Pakka Reverse / Delete?' : 'Bikri Entry Delete Karein'}
+            </button>
           </div>
-
-          <button type="submit" class="w-full py-3 rounded-xl bg-indigo-700 text-white text-sm font-extrabold shadow-sm">Kiraya Save Karein</button>
         </form>
       `);
+    }
+
+    function toggleEditSaleLocation(locType) {
+      document.getElementById('esl-loctype').value = locType;
+      document.getElementById('esl-bags-wrap').classList.toggle('hidden', locType !== 'warehouse');
+      document.getElementById('esl-btn-ghar').className = locType === 'ghar'
+        ? 'py-2 rounded-xl border-2 border-teal-600 bg-teal-50 text-teal-900 text-xs font-extrabold'
+        : 'py-2 rounded-xl border-2 border-line bg-white text-sub text-xs font-extrabold';
+      document.getElementById('esl-btn-wh').className = locType === 'warehouse'
+        ? 'py-2 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-900 text-xs font-extrabold'
+        : 'py-2 rounded-xl border-2 border-line bg-white text-sub text-xs font-extrabold';
+    }
+
+    function updateEditSalePreview() {
+      const q = parseFloat(document.getElementById('esl-qty')?.value) || 0;
+      const r = parseFloat(document.getElementById('esl-rate')?.value) || 0;
+      const el = document.getElementById('esl-total-prev');
+      if (el) el.textContent = fmtINR(q * r);
+    }
+
+    function submitEditSale(e, cropId, saleId) {
+      e.preventDefault();
+      const c = getCrop(cropId);
+      if (!c || !c.sales) return;
+      const s = c.sales.find(x => x.id === saleId);
+      if (!s) return;
+
+      const qty = parseFloat(document.getElementById('esl-qty').value) || 0;
+      const rate = parseFloat(document.getElementById('esl-rate').value) || 0;
+      if (qty <= 0 || rate <= 0) return;
+
+      const locType = document.getElementById('esl-loctype').value || 'ghar';
+      s.locationType = locType;
+      s.locationLabel = (document.getElementById('esl-loclabel').value || '').trim();
+      s.bags = locType === 'warehouse' ? (parseFloat(document.getElementById('esl-bags')?.value) || 0) : 0;
+      s.qty = qty;
+      s.rate = rate;
+      s.total = Math.round(qty * rate);
+      s.date = document.getElementById('esl-date').value || s.date || TODAY;
+      s.billNo = (document.getElementById('esl-bill').value || '').trim();
+
+      c.soldQty = +c.sales.reduce((sum, item) => sum + (Number(item.qty) || 0), 0).toFixed(2);
+      if (!c.qtyUnknown && c.soldQty > c.totalQty) {
+        c.totalQty = c.soldQty;
+      }
+
+      saveState();
+      closeSheet();
+      renderAll();
+      showToast('Mandi bikri update ho gayi!');
     }
 
     function setWhRentMode(mode, approxMonths) {
@@ -4200,7 +4708,6 @@
             </div>
           </div>
 
-          <!-- Mode Switch: Matra x Rate vs Seedhi Rashi -->
           <div class="rounded-2xl bg-canvas/70 border border-line p-3 space-y-2.5">
             <div class="grid grid-cols-2 gap-1.5 bg-white p-1 rounded-xl border border-line">
               <button type="button" onclick="kharchForm.mode='calc'; renderKharchSheet()" class="py-1.5 rounded-lg text-[11px] font-extrabold ${kharchForm.mode==='calc'?'bg-[#0A3628] text-white':'text-sub'}">Matra × Rate</button>
@@ -4237,13 +4744,11 @@
             </div>
           </div>
 
-          <!-- Paid vs Udhaar -->
           <div class="grid grid-cols-2 gap-2">
             <button type="button" onclick="kharchForm.status='paid'; renderKharchSheet()" class="py-2.5 rounded-xl border-2 text-xs font-extrabold ${kharchForm.status==='paid'?'border-emerald-600 bg-emerald-50 text-[#0A3628]':'border-line bg-canvas text-sub'}">Cash / UPI Diye</button>
             <button type="button" onclick="kharchForm.status='udhaar'; renderKharchSheet()" class="py-2.5 rounded-xl border-2 text-xs font-extrabold ${kharchForm.status==='udhaar'?'border-amber-600 bg-amber-50 text-amber-900':'border-line bg-canvas text-sub'}">Udhaar Likhwaya</button>
           </div>
 
-          <!-- Party Picker (Mandatory for Udhaar, Optional for Paid) -->
           <div class="space-y-1.5">
             <label class="block text-[11px] font-extrabold text-sub">Malik / Dukandar ${kharchForm.status === 'udhaar' ? '(Udhaar ke liye Zaroori *)' : '(Optional)'}</label>
             <select onchange="kharchForm.partyId=this.value" class="w-full bg-canvas border ${kharchForm.status==='udhaar'?'border-amber-400':'border-line'} rounded-xl px-3 py-2 text-xs font-extrabold">
@@ -4357,6 +4862,50 @@
             }).join('') || '<p class="text-xs font-semibold text-sub text-center py-4">Abhi koi khet add nahi hai.</p>'}
           </div>
         `;
+      } else if (tab === 'parties') {
+        const roles = ['Tractor', 'Khad-Beej', 'Warehouse', 'Majdoori', 'Mandi', 'Anya'];
+        body = `
+          <div class="space-y-3">
+            <form onsubmit="submitNewPartyFromSettings(event)" class="bg-canvas/70 border border-line rounded-2xl p-3 space-y-2">
+              <div class="grid grid-cols-3 gap-1.5">
+                <input type="text" required id="sp-name" placeholder="Malik / Dukan Naam *" class="col-span-2 bg-white border border-line rounded-xl px-2.5 py-2 text-xs font-bold">
+                <select id="sp-role" class="bg-white border border-line rounded-xl px-2 py-2 text-xs font-bold">
+                  ${roles.map(r => `<option value="${r}">${r}</option>`).join('')}
+                </select>
+              </div>
+              <div class="flex gap-1.5">
+                <input type="tel" id="sp-phone" placeholder="Mobile No. (Optional)" class="flex-1 bg-white border border-line rounded-xl px-2.5 py-1.5 text-xs font-bold">
+                <button type="submit" class="px-3.5 py-1.5 rounded-xl bg-[#0A3628] text-white text-xs font-extrabold">+ Add Malik</button>
+              </div>
+            </form>
+            <div class="space-y-2">
+              ${state.parties.map(p => {
+                const bal = partyBalance(p.id);
+                const dKey = 'spt-' + p.id;
+                return `
+                  <div class="bg-white border border-line rounded-2xl p-3 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5">
+                        <p class="text-xs font-extrabold text-ink truncate">${escHtml(p.name)}</p>
+                        <span class="px-1.5 py-0.5 rounded bg-canvas border border-line text-[9.5px] font-extrabold text-sub shrink-0">${escHtml(p.role)}</span>
+                      </div>
+                      <p class="text-[10.5px] font-semibold text-sub mt-0.5 tabular">
+                        ${bal > 0 ? `Baki: ${fmtINR(bal)}` : 'Hisab Chukta'}${p.phone ? ' · ' + escHtml(p.phone) : ''}
+                      </p>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <button type="button" onclick="openEditPartySheet('${p.id}')" class="px-2.5 py-1.5 rounded-lg bg-canvas border border-line text-[11px] font-extrabold text-ink">Edit</button>
+                      <button type="button" onclick="requestConfirm('${dKey}', () => deleteParty('${p.id}'))"
+                        class="px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold ${confirmDeleteKey === dKey ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-700 border border-rose-200'}">
+                        ${confirmDeleteKey === dKey ? 'Pakka?' : 'Del'}
+                      </button>
+                    </div>
+                  </div>
+                `;
+              }).join('') || '<p class="text-xs font-semibold text-sub text-center py-4">Abhi koi Malik / Dukandar add nahi hai.</p>'}
+            </div>
+          </div>
+        `;
       } else if (tab === 'cats') {
         body = `
           <div class="space-y-3">
@@ -4364,20 +4913,30 @@
               <input type="text" required id="nc-name" placeholder="Nayi Category (e.g. Bima / Fencing)" class="flex-1 bg-white border border-line rounded-xl px-2.5 py-2 text-xs font-bold">
               <button type="submit" class="px-3 py-2 rounded-xl bg-[#0A3628] text-white text-xs font-extrabold">+ Jodein</button>
             </form>
+            <p class="text-[10.5px] font-bold text-sub px-0.5">Kisi bhi Category ke "Edit" ya Sub-item par tap karke Naam, Unit ya Delete karein:</p>
             <div class="space-y-2">
               ${state.categories.map(c => `
                 <div class="bg-white border border-line rounded-2xl p-3 space-y-2">
                   <div class="flex items-center justify-between gap-2">
-                    <span class="flex items-center gap-2 text-xs font-extrabold text-ink">
-                      <span class="w-3 h-3 rounded-full" style="background:${c.color}"></span>
-                      ${escHtml(c.name)}
+                    <span class="flex items-center gap-2 text-xs font-extrabold text-ink min-w-0">
+                      <span class="w-3 h-3 rounded-full shrink-0" style="background:${c.color}"></span>
+                      <span class="truncate">${escHtml(c.name)}</span>
                     </span>
-                    <button type="button" onclick="toggleHideCategory('${c.id}')" class="px-2 py-1 rounded-lg text-[10px] font-extrabold ${c.hidden ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-800'}">
-                      ${c.hidden ? 'Hidden' : 'Active'}
-                    </button>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <button type="button" onclick="openEditCategorySheet('${c.id}')" class="px-2 py-1 rounded-lg bg-canvas border border-line text-[10px] font-extrabold text-ink">Edit</button>
+                      <button type="button" onclick="toggleHideCategory('${c.id}')" class="px-2 py-1 rounded-lg text-[10px] font-extrabold ${c.hidden ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-800'}">
+                        ${c.hidden ? 'Hidden' : 'Active'}
+                      </button>
+                    </div>
                   </div>
-                  <div class="flex flex-wrap gap-1">
-                    ${c.subs.map(s => `<span class="px-2 py-0.5 rounded-md bg-canvas text-[10px] font-bold text-sub">${escHtml(s.name)} (${s.uom})</span>`).join('')}
+                  <div class="flex flex-wrap gap-1.5">
+                    ${c.subs.map(s => `
+                      <button type="button" onclick="openEditSubCategorySheet('${c.id}','${s.id}')"
+                        class="px-2 py-1 rounded-lg bg-canvas hover:bg-emerald-50 border border-line/80 text-[10px] font-bold text-ink flex items-center gap-1 transition">
+                        <span>${escHtml(s.name)} (${s.uom})</span>
+                        <span class="text-emerald-700 font-extrabold">✎</span>
+                      </button>
+                    `).join('')}
                   </div>
                   <form onsubmit="submitNewSubFromSettings(event, '${c.id}')" class="flex gap-1 pt-1">
                     <input type="text" required id="ns-name-${c.id}" placeholder="Naya sub-item" class="flex-1 bg-canvas border border-line rounded-lg px-2 py-1.5 text-[11px] font-bold">
@@ -4395,7 +4954,6 @@
         const clrKey = 'clr-tx';
         body = `
           <div class="space-y-3.5">
-            <!-- 1. Backup -->
             <div class="rounded-2xl bg-emerald-50/75 border border-emerald-200 p-3.5 space-y-2.5">
               <p class="text-xs font-extrabold text-[#0A3628]">1. Poora Backup Lein (JSON)</p>
               <p class="text-[11px] font-semibold text-sub">
@@ -4407,7 +4965,6 @@
               </div>
             </div>
 
-            <!-- 2. Restore -->
             <div class="rounded-2xl bg-canvas/75 border border-line p-3.5 space-y-2.5">
               <p class="text-xs font-extrabold text-ink">2. Backup Restore Karein</p>
               <button type="button" onclick="triggerRestoreFilePicker()" class="w-full py-2.5 rounded-xl bg-white border border-line text-ink text-xs font-extrabold">JSON File Chunein</button>
@@ -4426,7 +4983,6 @@
               ` : ''}
             </div>
 
-            <!-- 3. App Install PNG Icons -->
             <div class="rounded-2xl bg-canvas/75 border border-line p-3.5 space-y-2">
               <p class="text-xs font-extrabold text-ink">3. App Install Icons (PNG Download)</p>
               <div class="grid grid-cols-2 gap-2">
@@ -4435,7 +4991,6 @@
               </div>
             </div>
 
-            <!-- 4. Reset Danger Zone -->
             <div class="rounded-2xl bg-rose-50/80 border border-rose-200 p-3.5 space-y-2.5">
               <p class="text-xs font-extrabold text-rose-900">4. Data Clear / Full DB Reset</p>
               <button type="button" onclick="requestConfirm('${clrKey}', () => clearTransactionsOnly())"
@@ -4455,14 +5010,127 @@
       }
 
       const tabsBar = `
-        <div id="settings-sheet-marker" class="grid grid-cols-3 gap-1.5 bg-canvas p-1 rounded-xl border border-line">
-          <button type="button" onclick="openSettingsSheet('khet')" class="py-1.5 rounded-lg text-xs font-extrabold ${tab==='khet'?'bg-[#0A3628] text-white':'text-sub'}">Khet Master</button>
-          <button type="button" onclick="openSettingsSheet('cats')" class="py-1.5 rounded-lg text-xs font-extrabold ${tab==='cats'?'bg-[#0A3628] text-white':'text-sub'}">Categories</button>
-          <button type="button" onclick="openSettingsSheet('data')" class="py-1.5 rounded-lg text-xs font-extrabold ${tab==='data'?'bg-[#0A3628] text-white':'text-sub'}">Backup & Reset</button>
+        <div id="settings-sheet-marker" class="grid grid-cols-4 gap-1 bg-canvas p-1 rounded-xl border border-line">
+          <button type="button" onclick="openSettingsSheet('khet')" class="py-1.5 rounded-lg text-[11px] font-extrabold ${tab==='khet'?'bg-[#0A3628] text-white':'text-sub'}">Khet</button>
+          <button type="button" onclick="openSettingsSheet('parties')" class="py-1.5 rounded-lg text-[11px] font-extrabold ${tab==='parties'?'bg-[#0A3628] text-white':'text-sub'}">Malik/Party</button>
+          <button type="button" onclick="openSettingsSheet('cats')" class="py-1.5 rounded-lg text-[11px] font-extrabold ${tab==='cats'?'bg-[#0A3628] text-white':'text-sub'}">Categories</button>
+          <button type="button" onclick="openSettingsSheet('data')" class="py-1.5 rounded-lg text-[11px] font-extrabold ${tab==='data'?'bg-[#0A3628] text-white':'text-sub'}">Backup</button>
         </div>
       `;
 
       openSheet('Settings, Backup & Masters', `<div class="space-y-3.5">${tabsBar}${body}</div>`);
+    }
+
+    function submitNewPartyFromSettings(e) {
+      e.preventDefault();
+      const name = (document.getElementById('sp-name').value || '').trim();
+      const role = document.getElementById('sp-role').value || 'Tractor';
+      const phone = (document.getElementById('sp-phone').value || '').trim();
+      if (!name) return;
+      state.parties.push({ id: 'pt-' + Date.now(), name, role, phone });
+      saveState();
+      openSettingsSheet('parties');
+      renderAll();
+      showToast(`${name} add ho gaya!`);
+    }
+
+    function openEditCategorySheet(catId) {
+      const c = getCat(catId);
+      if (!c) return;
+      const delKey = 'ed-cat-' + c.id;
+      const usedCount = state.expenses.filter(e => e.catId === c.id).length;
+
+      openSheet(`Category Edit — ${c.name}`, `
+        <form onsubmit="submitEditCategory(event, '${c.id}')" class="space-y-3">
+          <div>
+            <label class="block text-[11px] font-extrabold text-sub mb-1">Category ka Naam *</label>
+            <input type="text" required id="ecat-name" value="${escHtml(c.name)}" class="w-full bg-canvas border border-line rounded-xl px-3 py-2.5 text-sm font-extrabold">
+          </div>
+          <div>
+            <label class="block text-[11px] font-extrabold text-sub mb-1.5">Rang Chunein</label>
+            <input type="hidden" id="ecat-color" value="${c.color}">
+            <input type="hidden" id="ecat-bg" value="${c.bg}">
+            <div class="grid grid-cols-6 gap-2">
+              ${EXTRA_CAT_COLORS.map(p => `
+                <button type="button" onclick="document.getElementById('ecat-color').value='${p.color}'; document.getElementById('ecat-bg').value='${p.bg}'; document.querySelectorAll('.ecat-cbtn').forEach(b=>b.classList.remove('ring-2','ring-offset-2','ring-ink')); this.classList.add('ring-2','ring-offset-2','ring-ink')"
+                  class="ecat-cbtn h-9 rounded-xl border ${c.color === p.color ? 'ring-2 ring-offset-2 ring-ink' : ''}"
+                  style="background:${p.color}"></button>
+              `).join('')}
+            </div>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" onclick="openSettingsSheet('cats')" class="px-4 py-3 rounded-xl bg-canvas border border-line text-xs font-extrabold text-sub">Wapas</button>
+            <button type="submit" class="flex-1 py-3 rounded-xl bg-[#0A3628] text-white text-sm font-extrabold shadow-cta">Category Update Karein</button>
+          </div>
+          <div class="pt-2 border-t border-line">
+            <button type="button" onclick="if(confirmDeleteKey==='${delKey}'){deleteCategory('${c.id}');}else{confirmDeleteKey='${delKey}'; openEditCategorySheet('${c.id}');}"
+              class="w-full py-2.5 rounded-xl text-xs font-extrabold transition ${confirmDeleteKey === delKey ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-700 border border-rose-200'}">
+              ${confirmDeleteKey === delKey ? `Pakka Delete? (${usedCount} entries)` : 'Category Delete Karein'}
+            </button>
+          </div>
+        </form>
+      `);
+    }
+
+    function submitEditCategory(e, catId) {
+      e.preventDefault();
+      const c = getCat(catId);
+      if (!c) return;
+      const name = (document.getElementById('ecat-name').value || '').trim();
+      if (!name) return;
+      c.name = name;
+      c.color = document.getElementById('ecat-color').value || c.color;
+      c.bg = document.getElementById('ecat-bg').value || c.bg;
+      saveState();
+      openSettingsSheet('cats');
+      renderAll();
+      showToast(`${c.name} update ho gayi!`);
+    }
+
+    function openEditSubCategorySheet(catId, subId) {
+      const c = getCat(catId);
+      const s = getSub(catId, subId);
+      if (!c || !s) return;
+      const delKey = 'ed-sub-' + s.id;
+
+      openSheet(`Sub-Item Edit — ${s.name}`, `
+        <form onsubmit="submitEditSubCategory(event, '${c.id}', '${s.id}')" class="space-y-3">
+          <div>
+            <label class="block text-[11px] font-extrabold text-sub mb-1">Kaam / Samaan ka Naam *</label>
+            <input type="text" required id="esub-name" value="${escHtml(s.name)}" class="w-full bg-canvas border border-line rounded-xl px-3 py-2.5 text-sm font-extrabold">
+          </div>
+          <div>
+            <label class="block text-[11px] font-extrabold text-sub mb-1">Default Unit (UOM)</label>
+            <select id="esub-uom" class="w-full bg-canvas border border-line rounded-xl px-3 py-2.5 text-xs font-extrabold">
+              ${UOMS.map(u => `<option value="${u}" ${s.uom === u ? 'selected' : ''}>${u}</option>`).join('')}
+            </select>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" onclick="openSettingsSheet('cats')" class="px-4 py-3 rounded-xl bg-canvas border border-line text-xs font-extrabold text-sub">Wapas</button>
+            <button type="submit" class="flex-1 py-3 rounded-xl bg-[#0A3628] text-white text-sm font-extrabold shadow-cta">Update Karein</button>
+          </div>
+          <div class="pt-2 border-t border-line">
+            <button type="button" onclick="if(confirmDeleteKey==='${delKey}'){deleteSubCategory('${c.id}','${s.id}');}else{confirmDeleteKey='${delKey}'; openEditSubCategorySheet('${c.id}','${s.id}');}"
+              class="w-full py-2.5 rounded-xl text-xs font-extrabold transition ${confirmDeleteKey === delKey ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-700 border border-rose-200'}">
+              ${confirmDeleteKey === delKey ? 'Pakka Delete Karein?' : 'Sub-Item Delete Karein'}
+            </button>
+          </div>
+        </form>
+      `);
+    }
+
+    function submitEditSubCategory(e, catId, subId) {
+      e.preventDefault();
+      const s = getSub(catId, subId);
+      if (!s) return;
+      const name = (document.getElementById('esub-name').value || '').trim();
+      if (!name) return;
+      s.name = name;
+      s.uom = document.getElementById('esub-uom').value || s.uom;
+      saveState();
+      openSettingsSheet('cats');
+      renderAll();
+      showToast(`${s.name} update ho gaya!`);
     }
 
     function submitNewCategory(e) {
