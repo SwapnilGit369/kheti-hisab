@@ -166,21 +166,28 @@
           <!-- SELECTED KHET SPOTLIGHT STRIP (Dynamic) -->
           <div id="khet-spotlight" class="hidden fade-in"></div>
 
-          <!-- PROMINENT "+ NAYA KHARCH" & "HISAB PUCHHO" (ZERO-AI SMART MENU) ROW -->
-          <div class="grid grid-cols-[1fr_auto] gap-2">
-            <button id="btn-inline-add-kharch" onclick="openKharchSheet()" class="py-3 px-3.5 rounded-2xl text-white font-extrabold text-[13px] shadow-cta flex items-center justify-between active:scale-[0.99] transition" style="background: linear-gradient(135deg, #0A3628 0%, #0F766E 100%);">
+          <!-- PROMINENT "+ NAYA KHARCH" + SMART TOOLS (HISAB PUCHHO & KHAAD/SPRAY CALC) -->
+          <div class="space-y-2">
+            <button id="btn-inline-add-kharch" onclick="openKharchSheet()" class="w-full py-3 px-3.5 rounded-2xl text-white font-extrabold text-[13px] shadow-cta flex items-center justify-between active:scale-[0.99] transition" style="background: linear-gradient(135deg, #0A3628 0%, #0F766E 100%);">
               <span class="flex items-center gap-2 min-w-0">
                 <span class="w-7 h-7 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
                   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
                 </span>
                 <span id="inline-cta-label" class="truncate">Naya Kharch Likhein</span>
               </span>
-              <span class="text-[10.5px] font-bold bg-white/15 px-2 py-1 rounded-lg shrink-0 ml-1">Entry</span>
+              <span class="text-[10.5px] font-bold bg-white/15 px-2 py-1 rounded-lg shrink-0 ml-1">+ Entry</span>
             </button>
-            <button onclick="openHisabMenuSheet('party_due')" class="px-3.5 py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-[12px] shadow-md flex items-center gap-1.5 active:scale-[0.98] transition" title="Pre-defined Sawal se Turant Hisab">
-              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6"/><path d="M8 11h6"/></svg>
-              <span>Hisab Puchho</span>
-            </button>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="openCalcSheet()" class="py-2.5 px-3 rounded-2xl bg-card hover:bg-emerald-50 border border-emerald-300/80 text-[#0A3628] font-extrabold text-[12px] shadow-card flex items-center justify-center gap-1.5 active:scale-[0.98] transition" title="Fasal ke Watta/Naali/Row ke hisab se Khaad & Spray Calculator">
+                <svg class="w-4 h-4 text-emerald-700 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="8.01" y2="11"/><line x1="12" y1="11" x2="12.01" y2="11"/><line x1="16" y1="11" x2="16.01" y2="11"/><line x1="8" y1="15" x2="8.01" y2="15"/><line x1="12" y1="15" x2="12.01" y2="15"/><line x1="16" y1="15" x2="16.01" y2="15"/></svg>
+                <span>Khaad / Spray Calc</span>
+              </button>
+              <button onclick="openHisabMenuSheet('party_due')" class="py-2.5 px-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-[12px] shadow-sm flex items-center justify-center gap-1.5 active:scale-[0.98] transition" title="Pre-defined Sawal se Turant Hisab">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6"/><path d="M8 11h6"/></svg>
+                <span>Hisab Puchho</span>
+              </button>
+            </div>
           </div>
 
           <!-- HAAL KA KHARCH (FLAT CHRONOLOGICAL EXPENSE LIST) -->
@@ -623,6 +630,46 @@
       editId: null, cropId: '', catId: '', subId: '', uom: 'Lumpsum', mode: 'calc',
       qty: '', rate: '', direct: '', status: 'paid', partyId: '', date: TODAY,
       billNo: '', note: ''
+    };
+
+    // ==================== FASAL BANAWAT (WATTA / NAALI / ROW) & CALCULATOR STATE ====================
+    const LAYOUT_TYPES = [
+      { key: 'Watta', label: 'Watta / Kyari', short: 'Watta' },
+      { key: 'Naali', label: 'Naali / Bed',   short: 'Naali' },
+      { key: 'Row',   label: 'Row / Line',    short: 'Row' }
+    ];
+
+    function suggestLayoutType(cropName) {
+      const n = (cropName || '').toLowerCase();
+      if (/aalu|aloo|potato|mirch|tamat|ganna|gobhi|matar|baingan|bhindi|drip|kela|adrak|haldi/.test(n)) return 'Naali';
+      if (/soya|makka|kapas|cotton|moong|urad|tuar|arhar|mungfali|til|jowar|bajra|chana/.test(n)) return 'Row';
+      return 'Watta';
+    }
+
+    function fmtLayoutShort(crop) {
+      if (!crop || !crop.layoutCount || Number(crop.layoutCount) <= 0) return '';
+      const t = LAYOUT_TYPES.find(x => x.key === crop.layoutType);
+      return `${crop.layoutCount} ${t ? t.short : (crop.layoutType || 'Watta')}`;
+    }
+
+    let sowLayoutManual = false;
+    let calcState = {
+      tab: 'khad',
+      cropId: '',
+      layoutType: 'Watta',
+      layoutCount: '',
+      khadMode: 'from_bag',
+      bagCount: '2',
+      bagWeight: '45',
+      perUnitDose: '5',
+      perUnitScale: 'kg',
+      sprayBasis: 'units_per_tank',
+      sprayRateVal: '2',
+      tankLitre: '16',
+      sprayLaborRate: '',
+      medicines: [
+        { name: 'Dawai 1', dose: '30', unit: 'ml' }
+      ]
     };
 
     // ==================== DATA LOOKUP & CALC HELPERS ====================
@@ -1636,6 +1683,7 @@
         const acArea = areaToAcre(plot.area, plot.unit) || 1;
         const perBg = Math.round(lagat / bgArea);
         const perAc = Math.round(lagat / acArea);
+        const layoutTag = fmtLayoutShort(activeCrop);
 
         box.innerHTML = `
           <div class="bg-card rounded-2xl p-3.5 shadow-card border" style="border-color:${theme.border}">
@@ -1644,9 +1692,10 @@
                 <div class="flex items-center gap-1.5 flex-wrap">
                   <span class="text-[13.5px] font-extrabold text-ink">${plot.name} · ${activeCrop.name}</span>
                   <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold" style="background:${theme.badgeBg}; color:${theme.text}">${age} Din · ${stg.name}</span>
+                  ${layoutTag ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-900 tabular">${layoutTag}</span>` : ''}
                 </div>
                 <p class="text-[10.5px] font-semibold text-sub mt-0.5 tabular">
-                  ${fmtAreaDual(plot.area, plot.unit)} · <button onclick="openEditCropSheet('${activeCrop.id}')" class="underline decoration-dotted font-extrabold text-ink hover:text-[#0A3628]">Buwai ${fmtDate(activeCrop.sowingDate)}</button>
+                  ${fmtAreaDual(plot.area, plot.unit)} · <button onclick="openEditCropSheet('${activeCrop.id}')" class="underline decoration-dotted font-extrabold text-ink hover:text-[#0A3628]">Buwai ${fmtDate(activeCrop.sowingDate)}</button>${!layoutTag ? ` · <button onclick="openEditCropSheet('${activeCrop.id}')" class="underline decoration-dotted font-extrabold text-emerald-700">+ Watta/Row</button>` : ''}
                 </p>
               </div>
               <div class="flex items-center gap-1 shrink-0">
@@ -1670,9 +1719,10 @@
               </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-2 mt-2.5">
-              <button onclick="openKharchSheet('${activeCrop.id}')" class="py-2 rounded-xl text-white text-xs font-extrabold shadow-sm active:scale-[0.98] transition" style="background:${theme.accent}">+ Kharch Jodein</button>
-              <button onclick="openHarvestSheet('${activeCrop.id}')" class="py-2 rounded-xl bg-amber-100 hover:bg-amber-200/80 text-amber-900 border border-amber-300 text-xs font-extrabold active:scale-[0.98] transition">Fasal Kat Gayi</button>
+            <div class="grid grid-cols-3 gap-1.5 mt-2.5">
+              <button onclick="openKharchSheet('${activeCrop.id}')" class="py-2 rounded-xl text-white text-[11px] font-extrabold shadow-sm active:scale-[0.98] transition" style="background:${theme.accent}">+ Kharch</button>
+              <button onclick="openCalcSheet('${activeCrop.id}')" class="py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#0A3628] border border-emerald-300 text-[11px] font-extrabold active:scale-[0.98] transition">Khaad/Spray</button>
+              <button onclick="openHarvestSheet('${activeCrop.id}')" class="py-2 rounded-xl bg-amber-100 hover:bg-amber-200/80 text-amber-900 border border-amber-300 text-[11px] font-extrabold active:scale-[0.98] transition">Fasal Kati</button>
             </div>
           </div>
         `;
@@ -2242,7 +2292,7 @@
     }
 
     // 1. KHARCH ADD / EDIT SHEET
-    function openKharchSheet(preCropId = null, editExpId = null) {
+    function openKharchSheet(preCropId = null, editExpId = null, prefill = null) {
       if (!state.plots.length) {
         showToast('Pehle apna pehla Khet jodein');
         openAddKhetSheet();
@@ -2281,9 +2331,9 @@
         }
         if (!defaultCrop) defaultCrop = openCrops[0].id;
         const visCats = state.categories.filter(c => !c.hidden);
-        const firstCat = visCats[0] || state.categories[0];
-        const firstSub = firstCat.subs[0] || null;
-        const uom = firstSub ? firstSub.uom : 'Lumpsum';
+        const firstCat = (prefill && prefill.catId && getCat(prefill.catId)) || visCats[0] || state.categories[0];
+        const firstSub = (prefill && prefill.subId && getSub(firstCat.id, prefill.subId)) || firstCat.subs[0] || null;
+        const uom = (prefill && prefill.uom) || (firstSub ? firstSub.uom : 'Lumpsum');
         const lastRate = firstSub ? findLastRate('', firstSub.id) : null;
 
         kharchForm = {
@@ -2292,15 +2342,15 @@
           catId: firstCat.id,
           subId: firstSub ? firstSub.id : '',
           uom,
-          mode: uom === 'Lumpsum' ? 'direct' : 'calc',
-          qty: '',
-          rate: lastRate || '',
-          direct: '',
+          mode: (prefill && prefill.mode) || (uom === 'Lumpsum' ? 'direct' : 'calc'),
+          qty: (prefill && prefill.qty !== undefined) ? prefill.qty : '',
+          rate: (prefill && prefill.rate !== undefined && prefill.rate !== '') ? prefill.rate : (lastRate || ''),
+          direct: (prefill && prefill.direct !== undefined) ? prefill.direct : '',
           status: 'paid',
           partyId: '',
           date: TODAY,
           billNo: '',
-          note: ''
+          note: (prefill && prefill.note) ? prefill.note : ''
         };
       }
 
@@ -2771,6 +2821,7 @@
     function openSowSheet(plotId) {
       const plot = getPlot(plotId);
       if (!plot) return;
+      sowLayoutManual = false;
       const html = `
         <form onsubmit="submitSowForm(event, '${plot.id}')" class="space-y-3.5">
           <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3">
@@ -2778,7 +2829,7 @@
           </div>
           <div>
             <label class="block text-[11px] font-extrabold text-sub mb-1">Fasal ka Naam</label>
-            <input type="text" id="sw-name" required placeholder="Jaise: Chana, Gehu, Soyabean, Pyaz" class="w-full bg-canvas border border-line rounded-xl px-3 py-2.5 text-sm font-bold">
+            <input type="text" id="sw-name" required oninput="autoSuggestSowLayout(this.value)" placeholder="Jaise: Gehu, Lahsun, Soyabean, Aalu, Pyaz" class="w-full bg-canvas border border-line rounded-xl px-3 py-2.5 text-sm font-bold">
           </div>
           <div class="grid grid-cols-2 gap-2">
             <div>
@@ -2794,10 +2845,37 @@
               <input type="date" id="sw-date" required value="${TODAY}" class="w-full bg-canvas border border-line rounded-xl px-2.5 py-2 text-xs font-bold">
             </div>
           </div>
+
+          <!-- Optional Fasal Banawat (Depends on Crop: Watta / Naali / Row) -->
+          <div class="bg-canvas/70 border border-line rounded-2xl p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <label class="text-[11px] font-extrabold text-ink">Fasal ki Banawat <span class="font-semibold text-mute">(Optional)</span></label>
+              <span class="text-[10px] font-bold text-emerald-700">Khaad & Spray ke liye</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] font-bold text-sub mb-0.5">Prakar (Fasal ke hisab se)</label>
+                <select id="sw-layout-type" onchange="sowLayoutManual=true" class="w-full bg-white border border-line rounded-xl px-2.5 py-2 text-xs font-extrabold text-ink">
+                  ${LAYOUT_TYPES.map(t => `<option value="${t.key}">${t.label}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-sub mb-0.5">Kul Ginti (Number)</label>
+                <input type="number" min="0" step="1" id="sw-layout-count" placeholder="Jaise: 24" class="w-full bg-white border border-line rounded-xl px-2.5 py-2 text-xs font-extrabold tabular text-ink">
+              </div>
+            </div>
+          </div>
+
           <button type="submit" class="w-full py-3 rounded-2xl text-white font-extrabold text-sm shadow-cta" style="background: linear-gradient(135deg, #0A3628 0%, #0F766E 100%);">Nayi Fasal Shuru Karein</button>
         </form>
       `;
       openSheet('Nayi Fasal Boyein', html);
+    }
+
+    function autoSuggestSowLayout(cropName) {
+      if (sowLayoutManual) return;
+      const sel = document.getElementById('sw-layout-type');
+      if (sel) sel.value = suggestLayoutType(cropName);
     }
 
     function submitSowForm(e, plotId) {
@@ -2806,10 +2884,13 @@
       const name = document.getElementById('sw-name').value.trim();
       const season = document.getElementById('sw-season').value;
       const sowingDate = document.getElementById('sw-date').value || TODAY;
+      const layoutType = document.getElementById('sw-layout-type')?.value || suggestLayoutType(name);
+      const layoutCount = Math.max(0, parseInt(document.getElementById('sw-layout-count')?.value, 10) || 0);
       if (!plot || !name) return;
       state.crops.push({
         id: 'c-' + Date.now(), plotId: plot.id, name, season, area: plot.area,
         sowingDate, harvestDate: null, lockedAge: null, status: 'growing',
+        layoutType, layoutCount,
         totalQty: 0, soldQty: 0, sales: []
       });
       saveState();
@@ -2818,7 +2899,7 @@
       showToast(`${plot.name} mein ${name} boya gaya`);
     }
 
-    // 4B. EDIT / DELETE EXISTING CROP SHEET (Buwai Tarikh, Naam, Season, Katai Tarikh & Utpadan)
+    // 4B. EDIT / DELETE EXISTING CROP SHEET (Buwai Tarikh, Naam, Season, Banawat, Katai Tarikh & Utpadan)
     function openEditCropSheet(cropId) {
       const crop = getCrop(cropId);
       if (!crop) return;
@@ -2829,6 +2910,8 @@
         : diffDays(crop.sowingDate, crop.harvestDate || TODAY);
       const curStage = getStage(curAge);
       const expCount = state.expenses.filter(e => e.cropId === crop.id).length;
+      const curLayoutType = crop.layoutType || suggestLayoutType(crop.name);
+      const curLayoutCount = crop.layoutCount > 0 ? crop.layoutCount : '';
 
       const seasons = ['Rabi 2026-27', 'Zaid 2027', 'Kharif 2027', 'Kharif 2026', 'Rabi 2025-26'];
       if (crop.season && !seasons.includes(crop.season)) seasons.unshift(crop.season);
@@ -2858,6 +2941,26 @@
             <div>
               <label class="block text-[11px] font-extrabold text-sub mb-1">Buwai Tarikh</label>
               <input type="date" id="ec-sow-date" required value="${crop.sowingDate || TODAY}" onchange="updateCropEditAgePrev(${isGrowing})" class="w-full bg-canvas border border-line rounded-xl px-2.5 py-2 text-xs font-extrabold text-ink">
+            </div>
+          </div>
+
+          <!-- Fasal ki Banawat (Watta / Naali / Row) -->
+          <div class="bg-canvas/70 border border-line rounded-2xl p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <label class="text-[11px] font-extrabold text-ink">Fasal ki Banawat <span class="font-semibold text-mute">(Optional)</span></label>
+              <span class="text-[10px] font-bold text-emerald-700">Khaad & Spray Calc</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] font-bold text-sub mb-0.5">Prakar</label>
+                <select id="ec-layout-type" class="w-full bg-white border border-line rounded-xl px-2.5 py-2 text-xs font-extrabold text-ink">
+                  ${LAYOUT_TYPES.map(t => `<option value="${t.key}" ${curLayoutType === t.key ? 'selected' : ''}>${t.label}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-sub mb-0.5">Kul Ginti</label>
+                <input type="number" min="0" step="1" id="ec-layout-count" value="${curLayoutCount}" placeholder="Jaise: 24" class="w-full bg-white border border-line rounded-xl px-2.5 py-2 text-xs font-extrabold tabular text-ink">
+              </div>
             </div>
           </div>
 
@@ -2906,11 +3009,15 @@
       const name = document.getElementById('ec-name').value.trim();
       const season = document.getElementById('ec-season').value;
       const sowingDate = document.getElementById('ec-sow-date').value;
+      const layoutType = document.getElementById('ec-layout-type')?.value || suggestLayoutType(name);
+      const layoutCount = Math.max(0, parseInt(document.getElementById('ec-layout-count')?.value, 10) || 0);
       if (!name || !sowingDate) return;
 
       crop.name = name;
       crop.season = season;
       crop.sowingDate = sowingDate;
+      crop.layoutType = layoutType;
+      crop.layoutCount = layoutCount;
 
       if (crop.status !== 'growing') {
         const hDate = document.getElementById('ec-harvest-date')?.value || crop.harvestDate || TODAY;
@@ -2924,6 +3031,435 @@
       closeSheet();
       renderAll();
       showToast(`${crop.name} update ho gayi!`);
+    }
+
+    // ==================== 4C. KHAAD & SPRAY CALCULATOR (AUTO-LINKED TO FASAL) ====================
+    function openCalcSheet(preCropId = null) {
+      const growingCrops = state.crops.filter(c => c.status === 'growing');
+      let targetCrop = preCropId ? getCrop(preCropId) : null;
+      if (!targetCrop && selectedPlotId) {
+        targetCrop = growingCrops.find(c => c.plotId === selectedPlotId) || null;
+      }
+      if (!targetCrop && growingCrops.length) {
+        targetCrop = growingCrops[0];
+      }
+
+      if (targetCrop) {
+        calcState.cropId = targetCrop.id;
+        calcState.layoutType = targetCrop.layoutType || suggestLayoutType(targetCrop.name);
+        calcState.layoutCount = targetCrop.layoutCount > 0 ? String(targetCrop.layoutCount) : '';
+      } else {
+        calcState.cropId = '';
+      }
+
+      renderCalcSheet();
+    }
+
+    function onCalcCropChange(cropId) {
+      calcState.cropId = cropId;
+      const crop = cropId ? getCrop(cropId) : null;
+      if (crop) {
+        calcState.layoutType = crop.layoutType || suggestLayoutType(crop.name);
+        calcState.layoutCount = crop.layoutCount > 0 ? String(crop.layoutCount) : '';
+      }
+      renderCalcSheet();
+    }
+
+    function saveCalcLayoutToCrop() {
+      const crop = calcState.cropId ? getCrop(calcState.cropId) : null;
+      const cnt = Math.max(0, parseInt(calcState.layoutCount, 10) || 0);
+      if (!crop || cnt <= 0) {
+        showToast('Pehle sahi ginti dalein');
+        return;
+      }
+      crop.layoutType = calcState.layoutType;
+      crop.layoutCount = cnt;
+      saveState();
+      renderAll();
+      renderCalcSheet();
+      showToast(`${crop.name} mein ${cnt} ${calcState.layoutType} save ho gaya!`);
+    }
+
+    function addCalcMedicine() {
+      if (calcState.medicines.length >= 4) {
+        showToast('Ek spray mein max 4 dawai jod sakte hain');
+        return;
+      }
+      calcState.medicines.push({ name: `Dawai ${calcState.medicines.length + 1}`, dose: '25', unit: 'ml' });
+      renderCalcSheet();
+    }
+
+    function removeCalcMedicine(idx) {
+      if (calcState.medicines.length <= 1) return;
+      calcState.medicines.splice(idx, 1);
+      renderCalcSheet();
+    }
+
+    function fmtMeasure(val, unit) {
+      const n = Number(val) || 0;
+      if (unit === 'ml') {
+        if (n >= 1000) return `${(n / 1000).toFixed(2)} Litre (${Math.round(n)} ml)`;
+        return `${Math.round(n)} ml`;
+      }
+      if (unit === 'gm') {
+        if (n >= 1000) return `${(n / 1000).toFixed(2)} Kg (${Math.round(n)} gm)`;
+        return `${Math.round(n)} gm`;
+      }
+      return `${+n.toFixed(2)} ${unit}`;
+    }
+
+    function buildCalcResultHtml() {
+      const count = parseFloat(calcState.layoutCount) || 0;
+      const unitObj = LAYOUT_TYPES.find(x => x.key === calcState.layoutType) || LAYOUT_TYPES[0];
+      const uShort = unitObj.short;
+      const crop = calcState.cropId ? getCrop(calcState.cropId) : null;
+      const plot = crop ? getPlot(crop.plotId) : null;
+      const bgArea = plot ? areaToBigha(plot.area, plot.unit) : 0;
+
+      const needsSaveToCrop = crop && count > 0 && (Number(crop.layoutCount || 0) !== Number(count) || crop.layoutType !== calcState.layoutType);
+      const saveBar = needsSaveToCrop ? `
+        <button type="button" onclick="saveCalcLayoutToCrop()" class="w-full py-1.5 px-3 rounded-xl bg-emerald-100 hover:bg-emerald-200/80 border border-emerald-300 text-[#0A3628] text-[11px] font-extrabold transition">
+          ${crop.name} mein "${count} ${uShort}" permanent save karein
+        </button>
+      ` : '';
+
+      if (count <= 0) {
+        return `
+          <div class="rounded-2xl border border-dashed border-line bg-canvas/55 p-4 text-center space-y-1">
+            <p class="text-xs font-extrabold text-ink">Upar Kul ${uShort} ki Ginti Dalein</p>
+            <p class="text-[11px] font-semibold text-sub">Jaise 24 ${uShort} dalte hi prati ${uShort} khaad aur kul spray tanki turant nikal aayegi</p>
+          </div>
+        `;
+      }
+
+      if (calcState.tab === 'khad') {
+        const bagWt = parseFloat(calcState.bagWeight) || 45;
+
+        if (calcState.khadMode === 'from_bag') {
+          const bags = parseFloat(calcState.bagCount) || 0;
+          const totalKg = +(bags * bagWt).toFixed(2);
+          const perUnitKg = totalKg / count;
+          const perUnitText = perUnitKg >= 1
+            ? `${perUnitKg.toFixed(2)} kg`
+            : `${Math.round(perUnitKg * 1000)} gm`;
+          const perBighaKg = bgArea > 0 ? +(totalKg / bgArea).toFixed(1) : 0;
+          const noteText = `${bags} Bori (${bagWt}kg) = ${totalKg}kg · ${count} ${uShort} (${perUnitText}/${uShort})`;
+
+          return `
+            <div class="space-y-2.5">
+              ${saveBar}
+              <div class="rounded-2xl border border-emerald-200 bg-emerald-50/80 p-3.5 space-y-2.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <p class="text-[11px] font-bold text-emerald-900">Har 1 ${uShort} mein Dalna Hai</p>
+                    <p class="text-2xl font-extrabold text-[#0A3628] tabular mt-0.5">${perUnitText}</p>
+                    <p class="text-[10.5px] font-semibold text-emerald-800 mt-0.5">
+                      ${perUnitKg >= 1 ? `(${Math.round(perUnitKg * 1000)} gram prati ${uShort})` : `(${perUnitKg.toFixed(3)} kg prati ${uShort})`}
+                    </p>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-xl bg-white border border-emerald-200 text-[11px] font-extrabold text-emerald-900 tabular">${count} ${uShort}</span>
+                </div>
+
+                <div class="grid ${bgArea > 0 ? 'grid-cols-3' : 'grid-cols-2'} gap-1.5 bg-white rounded-xl p-2 text-center border border-emerald-200/70">
+                  <div><p class="text-[9.5px] font-bold text-mute">Kul Khaad</p><p class="text-xs font-extrabold text-ink tabular">${totalKg} kg</p></div>
+                  <div class="${bgArea > 0 ? 'border-x' : 'border-l'} border-line"><p class="text-[9.5px] font-bold text-mute">Kul Bori</p><p class="text-xs font-extrabold text-ink tabular">${bags} × ${bagWt}kg</p></div>
+                  ${bgArea > 0 ? `<div><p class="text-[9.5px] font-bold text-mute">Prati Bigha</p><p class="text-xs font-extrabold text-emerald-700 tabular">${perBighaKg} kg</p></div>` : ''}
+                </div>
+
+                ${crop ? `
+                  <button type="button" onclick="calcPushKhadExpense(${bags}, '${noteText.replace(/'/g, '')}')" class="w-full py-2.5 rounded-xl bg-[#0A3628] text-white text-xs font-extrabold shadow-sm">
+                    + Kharch Mein Jodein (${bags} Bori)
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+          `;
+        } else {
+          const doseVal = parseFloat(calcState.perUnitDose) || 0;
+          const perUnitKg = calcState.perUnitScale === 'gm' ? (doseVal / 1000) : doseVal;
+          const totalKg = +(perUnitKg * count).toFixed(2);
+          const exactBags = +(totalKg / bagWt).toFixed(2);
+          const roundBags = Math.ceil(totalKg / bagWt);
+          const perBighaKg = bgArea > 0 ? +(totalKg / bgArea).toFixed(1) : 0;
+          const noteText = `${count} ${uShort} × ${doseVal}${calcState.perUnitScale}/${uShort} = ${totalKg}kg (${exactBags} Bori)`;
+
+          return `
+            <div class="space-y-2.5">
+              ${saveBar}
+              <div class="rounded-2xl border border-emerald-200 bg-emerald-50/80 p-3.5 space-y-2.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <p class="text-[11px] font-bold text-emerald-900">Kul Khaad Zaroorat (${bagWt}kg Bori)</p>
+                    <p class="text-2xl font-extrabold text-[#0A3628] tabular mt-0.5">${exactBags} Bori</p>
+                    <p class="text-[10.5px] font-semibold text-emerald-800 mt-0.5">Kul ${totalKg} kg (Dukan se ~${roundBags} Bori lani padegi)</p>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-xl bg-white border border-emerald-200 text-[11px] font-extrabold text-emerald-900 tabular">${count} ${uShort}</span>
+                </div>
+
+                <div class="grid ${bgArea > 0 ? 'grid-cols-3' : 'grid-cols-2'} gap-1.5 bg-white rounded-xl p-2 text-center border border-emerald-200/70">
+                  <div><p class="text-[9.5px] font-bold text-mute">Kul Wajan</p><p class="text-xs font-extrabold text-ink tabular">${totalKg} kg</p></div>
+                  <div class="${bgArea > 0 ? 'border-x' : 'border-l'} border-line"><p class="text-[9.5px] font-bold text-mute">Prati ${uShort}</p><p class="text-xs font-extrabold text-ink tabular">${doseVal} ${calcState.perUnitScale}</p></div>
+                  ${bgArea > 0 ? `<div><p class="text-[9.5px] font-bold text-mute">Prati Bigha</p><p class="text-xs font-extrabold text-emerald-700 tabular">${perBighaKg} kg</p></div>` : ''}
+                </div>
+
+                ${crop ? `
+                  <button type="button" onclick="calcPushKhadExpense(${exactBags}, '${noteText.replace(/'/g, '')}')" class="w-full py-2.5 rounded-xl bg-[#0A3628] text-white text-xs font-extrabold shadow-sm">
+                    + Kharch Mein Jodein (${exactBags} Bori)
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+          `;
+        }
+      } else {
+        // SPRAY CALCULATOR
+        const rateVal = parseFloat(calcState.sprayRateVal) || 0;
+        const tankL = parseFloat(calcState.tankLitre) || 16;
+        const laborRate = parseFloat(calcState.sprayLaborRate) || 0;
+
+        let totalTanks = 0;
+        if (rateVal > 0) {
+          totalTanks = calcState.sprayBasis === 'units_per_tank'
+            ? +(count / rateVal).toFixed(2)
+            : +(count * rateVal).toFixed(2);
+        }
+        const totalWater = Math.round(totalTanks * tankL);
+        const totalLabor = Math.round(totalTanks * laborRate);
+
+        const medSummaryParts = [];
+        const medRowsHtml = calcState.medicines.map(m => {
+          const dose = parseFloat(m.dose) || 0;
+          const tot = totalTanks * dose;
+          const fmt = fmtMeasure(tot, m.unit);
+          if (dose > 0) medSummaryParts.push(`${m.name}: ${fmt}`);
+          return `
+            <div class="bg-white rounded-xl px-3 py-2 border border-violet-200/70 flex items-center justify-between gap-2 text-xs">
+              <span class="font-extrabold text-ink truncate">${m.name || 'Dawai'} <span class="text-mute font-semibold">(${dose} ${m.unit}/Tanki)</span></span>
+              <span class="font-extrabold text-violet-900 tabular shrink-0">${fmt}</span>
+            </div>
+          `;
+        }).join('');
+
+        const dawaiNote = `${count} ${uShort} · ${totalTanks} Tanki (${medSummaryParts.join(', ')})`.slice(0, 110);
+        const laborNote = `Spray Majdoori (${count} ${uShort} · ${totalTanks} Tanki)`;
+
+        return `
+          <div class="space-y-2.5">
+            ${saveBar}
+            <div class="rounded-2xl border border-violet-200 bg-violet-50/75 p-3.5 space-y-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <p class="text-[11px] font-bold text-violet-900">Kul Spray Tanki (${tankL}L Pump)</p>
+                  <p class="text-2xl font-extrabold text-violet-950 tabular mt-0.5">${totalTanks} Tanki</p>
+                  <p class="text-[10.5px] font-semibold text-violet-800 mt-0.5">Kul Paani: ~${totalWater} Litre (${count} ${uShort} ke liye)</p>
+                </div>
+                ${totalLabor > 0 ? `
+                  <div class="text-right bg-white px-2.5 py-1.5 rounded-xl border border-violet-200">
+                    <p class="text-[9.5px] font-bold text-mute">Majdoori</p>
+                    <p class="text-xs font-extrabold text-ink tabular">${fmtINR(totalLabor)}</p>
+                  </div>
+                ` : ''}
+              </div>
+
+              <div class="space-y-1.5">
+                <p class="text-[10px] font-extrabold uppercase tracking-wider text-violet-900/80">Kul Dawai Zaroorat</p>
+                ${medRowsHtml}
+              </div>
+
+              ${crop && totalTanks > 0 ? `
+                <div class="grid grid-cols-2 gap-1.5 pt-1">
+                  <button type="button" onclick="calcPushDawaiExpense('${dawaiNote.replace(/'/g, '')}')" class="py-2 rounded-xl bg-violet-700 text-white text-[11px] font-extrabold shadow-sm">+ Dawai Kharch</button>
+                  <button type="button" onclick="calcPushSprayLabor(${totalTanks}, ${laborRate}, '${laborNote.replace(/'/g, '')}')" class="py-2 rounded-xl bg-white border border-violet-300 text-violet-900 text-[11px] font-extrabold">+ Spray Majdoori</button>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function updateCalcResults() {
+      const box = document.getElementById('calc-result-box');
+      if (box) box.innerHTML = buildCalcResultHtml();
+    }
+
+    function calcPushKhadExpense(bags, note) {
+      openKharchSheet(calcState.cropId, null, {
+        catId: 'cat-khad',
+        subId: 's-dap',
+        uom: 'Bori',
+        mode: 'calc',
+        qty: bags,
+        note
+      });
+    }
+
+    function calcPushDawaiExpense(note) {
+      openKharchSheet(calcState.cropId, null, {
+        catId: 'cat-dawai',
+        subId: 's-ket',
+        uom: 'Lumpsum',
+        mode: 'direct',
+        note
+      });
+    }
+
+    function calcPushSprayLabor(tanks, rate, note) {
+      openKharchSheet(calcState.cropId, null, {
+        catId: 'cat-dawai',
+        subId: 's-spr',
+        uom: 'Tanki',
+        mode: 'calc',
+        qty: tanks,
+        rate: rate > 0 ? rate : '',
+        note
+      });
+    }
+
+    function renderCalcSheet() {
+      const activeCrops = state.crops.filter(c => c.status === 'growing');
+      const unitObj = LAYOUT_TYPES.find(x => x.key === calcState.layoutType) || LAYOUT_TYPES[0];
+      const uShort = unitObj.short;
+
+      const khadControls = `
+        <div class="bg-canvas/65 border border-line rounded-2xl p-3 space-y-2.5">
+          <div class="grid grid-cols-2 gap-1 bg-white p-1 rounded-xl border border-line">
+            <button type="button" onclick="calcState.khadMode='from_bag'; renderCalcSheet()" class="py-1.5 rounded-lg text-[11px] font-extrabold transition ${calcState.khadMode === 'from_bag' ? 'bg-[#0A3628] text-white' : 'text-sub'}">Bori se → Prati ${uShort}</button>
+            <button type="button" onclick="calcState.khadMode='from_unit'; renderCalcSheet()" class="py-1.5 rounded-lg text-[11px] font-extrabold transition ${calcState.khadMode === 'from_unit' ? 'bg-[#0A3628] text-white' : 'text-sub'}">Prati ${uShort} → Kul Bori</button>
+          </div>
+
+          ${calcState.khadMode === 'from_bag' ? `
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] font-bold text-sub mb-0.5">Kul Kitni Bori Dalni Hai?</label>
+                <input type="number" step="0.5" min="0" value="${calcState.bagCount}" oninput="calcState.bagCount=this.value; updateCalcResults()" placeholder="Jaise: 2" class="w-full bg-white border border-line rounded-xl px-2.5 py-2 text-sm font-extrabold tabular text-ink">
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-sub mb-0.5">1 Bori ka Wajan</label>
+                <select onchange="calcState.bagWeight=this.value; updateCalcResults()" class="w-full bg-white border border-line rounded-xl px-2 py-2 text-xs font-extrabold text-ink">
+                  <option value="45" ${calcState.bagWeight === '45' ? 'selected' : ''}>45 kg (Urea)</option>
+                  <option value="50" ${calcState.bagWeight === '50' ? 'selected' : ''}>50 kg (DAP / NPK)</option>
+                  <option value="25" ${calcState.bagWeight === '25' ? 'selected' : ''}>25 kg Bag</option>
+                  <option value="10" ${calcState.bagWeight === '10' ? 'selected' : ''}>10 kg / Micro</option>
+                </select>
+              </div>
+            </div>
+          ` : `
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="block text-[10px] font-bold text-sub mb-0.5">Prati ${uShort}</label>
+                <input type="number" step="0.1" min="0" value="${calcState.perUnitDose}" oninput="calcState.perUnitDose=this.value; updateCalcResults()" placeholder="5" class="w-full bg-white border border-line rounded-xl px-2.5 py-2 text-sm font-extrabold tabular text-ink">
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-sub mb-0.5">Ikai</label>
+                <select onchange="calcState.perUnitScale=this.value; updateCalcResults()" class="w-full bg-white border border-line rounded-xl px-2 py-2 text-xs font-extrabold text-ink">
+                  <option value="kg" ${calcState.perUnitScale === 'kg' ? 'selected' : ''}>Kg</option>
+                  <option value="gm" ${calcState.perUnitScale === 'gm' ? 'selected' : ''}>Gram</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-sub mb-0.5">Bori Wajan</label>
+                <select onchange="calcState.bagWeight=this.value; updateCalcResults()" class="w-full bg-white border border-line rounded-xl px-2 py-2 text-xs font-extrabold text-ink">
+                  <option value="45" ${calcState.bagWeight === '45' ? 'selected' : ''}>45 kg</option>
+                  <option value="50" ${calcState.bagWeight === '50' ? 'selected' : ''}>50 kg</option>
+                  <option value="25" ${calcState.bagWeight === '25' ? 'selected' : ''}>25 kg</option>
+                </select>
+              </div>
+            </div>
+          `}
+        </div>
+      `;
+
+      const sprayControls = `
+        <div class="bg-canvas/65 border border-line rounded-2xl p-3 space-y-2.5">
+          <div class="grid grid-cols-2 gap-1 bg-white p-1 rounded-xl border border-line">
+            <button type="button" onclick="calcState.sprayBasis='units_per_tank'; renderCalcSheet()" class="py-1.5 rounded-lg text-[10.5px] font-extrabold transition ${calcState.sprayBasis === 'units_per_tank' ? 'bg-violet-700 text-white' : 'text-sub'}">1 Tanki mein ${uShort}</button>
+            <button type="button" onclick="calcState.sprayBasis='tanks_per_unit'; renderCalcSheet()" class="py-1.5 rounded-lg text-[10.5px] font-extrabold transition ${calcState.sprayBasis === 'tanks_per_unit' ? 'bg-violet-700 text-white' : 'text-sub'}">1 ${uShort} mein Tanki</button>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[10px] font-bold text-sub mb-0.5 truncate">${calcState.sprayBasis === 'units_per_tank' ? `${uShort} / Tanki` : `Tanki / ${uShort}`}</label>
+              <input type="number" step="0.25" min="0.1" value="${calcState.sprayRateVal}" oninput="calcState.sprayRateVal=this.value; updateCalcResults()" placeholder="2" class="w-full bg-white border border-line rounded-xl px-2.5 py-2 text-sm font-extrabold tabular text-ink">
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-sub mb-0.5">Pump Size</label>
+              <select onchange="calcState.tankLitre=this.value; updateCalcResults()" class="w-full bg-white border border-line rounded-xl px-2 py-2 text-xs font-extrabold text-ink">
+                <option value="15" ${calcState.tankLitre === '15' ? 'selected' : ''}>15 Litre</option>
+                <option value="16" ${calcState.tankLitre === '16' ? 'selected' : ''}>16 Litre</option>
+                <option value="20" ${calcState.tankLitre === '20' ? 'selected' : ''}>20 Litre</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-sub mb-0.5">Majdoori ₹/Tk</label>
+              <input type="number" min="0" value="${calcState.sprayLaborRate}" oninput="calcState.sprayLaborRate=this.value; updateCalcResults()" placeholder="Optional" class="w-full bg-white border border-line rounded-xl px-2 py-2 text-xs font-extrabold tabular text-ink">
+            </div>
+          </div>
+
+          <div class="space-y-1.5 pt-1 border-t border-line/80">
+            <div class="flex items-center justify-between">
+              <label class="text-[10.5px] font-extrabold text-sub">Dawai Dose (Prati Tanki)</label>
+              <button type="button" onclick="addCalcMedicine()" class="text-[10.5px] font-extrabold text-violet-700">+ Dawai / Tonic</button>
+            </div>
+            ${calcState.medicines.map((m, idx) => `
+              <div class="flex items-center gap-1.5">
+                <input type="text" value="${m.name}" oninput="calcState.medicines[${idx}].name=this.value; updateCalcResults()" placeholder="Dawai naam" class="flex-1 min-w-0 bg-white border border-line rounded-xl px-2.5 py-1.5 text-xs font-bold text-ink">
+                <input type="number" step="1" min="0" value="${m.dose}" oninput="calcState.medicines[${idx}].dose=this.value; updateCalcResults()" placeholder="30" class="w-16 bg-white border border-line rounded-xl px-2 py-1.5 text-xs font-extrabold tabular text-ink">
+                <select onchange="calcState.medicines[${idx}].unit=this.value; updateCalcResults()" class="bg-white border border-line rounded-xl px-1.5 py-1.5 text-xs font-extrabold text-ink">
+                  <option value="ml" ${m.unit === 'ml' ? 'selected' : ''}>ml</option>
+                  <option value="gm" ${m.unit === 'gm' ? 'selected' : ''}>gm</option>
+                </select>
+                ${calcState.medicines.length > 1 ? `<button type="button" onclick="removeCalcMedicine(${idx})" class="w-7 h-7 rounded-lg bg-rose-50 text-rose-700 text-xs font-extrabold shrink-0">✕</button>` : ''}
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+
+      const html = `
+        <div class="space-y-3">
+          <!-- Mode Switch: Khaad vs Spray -->
+          <div class="grid grid-cols-2 gap-1.5 bg-canvas p-1 rounded-xl border border-line">
+            <button type="button" onclick="calcState.tab='khad'; renderCalcSheet()" class="py-2 rounded-lg text-xs font-extrabold transition ${calcState.tab === 'khad' ? 'bg-[#0A3628] text-white shadow-sm' : 'text-sub'}">Khaad (Fertilizer)</button>
+            <button type="button" onclick="calcState.tab='spray'; renderCalcSheet()" class="py-2 rounded-lg text-xs font-extrabold transition ${calcState.tab === 'spray' ? 'bg-violet-700 text-white shadow-sm' : 'text-sub'}">Spray (Dawai & Tanki)</button>
+          </div>
+
+          <!-- Crop Auto-Link & Watta / Naali / Row Input -->
+          <div class="space-y-2">
+            <div>
+              <label class="block text-[11px] font-extrabold text-sub mb-1">Fasal Chunein (Banawat auto-load hogi)</label>
+              <select onchange="onCalcCropChange(this.value)" class="w-full bg-canvas border border-line rounded-xl px-3 py-2 text-xs font-extrabold text-ink">
+                <option value="" ${!calcState.cropId ? 'selected' : ''}>Manual Hisab (Bina Fasal)</option>
+                ${activeCrops.map(c => {
+                  const p = getPlot(c.plotId);
+                  const lt = fmtLayoutShort(c);
+                  return `<option value="${c.id}" ${calcState.cropId === c.id ? 'selected' : ''}>${p ? p.name : ''} · ${c.name}${lt ? ' (' + lt + ')' : ''}</option>`;
+                }).join('')}
+              </select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] font-bold text-sub mb-0.5">Fasal ki Banawat</label>
+                <select onchange="calcState.layoutType=this.value; renderCalcSheet()" class="w-full bg-canvas border border-line rounded-xl px-2.5 py-2 text-xs font-extrabold text-ink">
+                  ${LAYOUT_TYPES.map(t => `<option value="${t.key}" ${calcState.layoutType === t.key ? 'selected' : ''}>${t.label}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-sub mb-0.5">Kul ${uShort} Ginti</label>
+                <input type="number" min="0" step="1" value="${calcState.layoutCount}" oninput="calcState.layoutCount=this.value; updateCalcResults()" placeholder="Jaise: 24" class="w-full bg-canvas border border-line rounded-xl px-2.5 py-2 text-sm font-extrabold tabular text-ink">
+              </div>
+            </div>
+          </div>
+
+          ${calcState.tab === 'khad' ? khadControls : sprayControls}
+
+          <!-- Live Calculation Results -->
+          <div id="calc-result-box">${buildCalcResultHtml()}</div>
+        </div>
+      `;
+
+      openSheet('Khaad & Spray Calculator', html);
     }
 
     function handleCropDeleteClick(cropId) {
