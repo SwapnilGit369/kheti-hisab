@@ -349,40 +349,34 @@
       canvas.height = size;
       const ctx = canvas.getContext('2d');
 
-      // Full Emerald Background (Android maskable safe)
       const grad = ctx.createLinearGradient(0, 0, size, size);
       grad.addColorStop(0, '#0A3628');
       grad.addColorStop(1, '#156348');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, size, size);
 
-      // Sprout Icon in Mint Green (#6EE7B7)
       const s = size / 512;
       ctx.strokeStyle = '#6EE7B7';
       ctx.lineWidth = 30 * s;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
 
-      // Base line
       ctx.beginPath();
       ctx.moveTo(148 * s, 382 * s);
       ctx.lineTo(364 * s, 382 * s);
       ctx.stroke();
 
-      // Stem
       ctx.beginPath();
       ctx.moveTo(256 * s, 382 * s);
       ctx.lineTo(256 * s, 200 * s);
       ctx.stroke();
 
-      // Left leaf
       ctx.beginPath();
       ctx.moveTo(256 * s, 282 * s);
       ctx.quadraticCurveTo(156 * s, 282 * s, 156 * s, 182 * s);
       ctx.quadraticCurveTo(256 * s, 182 * s, 256 * s, 282 * s);
       ctx.stroke();
 
-      // Right leaf
       ctx.beginPath();
       ctx.moveTo(256 * s, 234 * s);
       ctx.quadraticCurveTo(356 * s, 234 * s, 356 * s, 134 * s);
@@ -1652,10 +1646,13 @@
                   <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold" style="background:${theme.badgeBg}; color:${theme.text}">${age} Din · ${stg.name}</span>
                 </div>
                 <p class="text-[10.5px] font-semibold text-sub mt-0.5 tabular">
-                  ${fmtAreaDual(plot.area, plot.unit)} · Buwai ${fmtDate(activeCrop.sowingDate)}
+                  ${fmtAreaDual(plot.area, plot.unit)} · <button onclick="openEditCropSheet('${activeCrop.id}')" class="underline decoration-dotted font-extrabold text-ink hover:text-[#0A3628]">Buwai ${fmtDate(activeCrop.sowingDate)}</button>
                 </p>
               </div>
-              <button onclick="openEditKhetSheet('${plot.id}')" class="px-2 py-1 rounded-lg bg-canvas text-sub hover:text-ink text-[10.5px] font-bold shrink-0">Edit</button>
+              <div class="flex items-center gap-1 shrink-0">
+                <button onclick="openEditCropSheet('${activeCrop.id}')" class="px-2 py-1 rounded-lg bg-emerald-100/80 text-[#0A3628] border border-emerald-200 text-[10.5px] font-extrabold">Fasal Edit</button>
+                <button onclick="openEditKhetSheet('${plot.id}')" class="px-2 py-1 rounded-lg bg-canvas text-sub hover:text-ink text-[10.5px] font-bold">Khet</button>
+              </div>
             </div>
 
             <div class="grid grid-cols-3 gap-1.5 mt-2.5 bg-canvas/70 rounded-xl p-2 text-center">
@@ -1691,7 +1688,7 @@
                 </div>
                 <p class="text-[10.5px] font-semibold text-sub mt-0.5 tabular">${fmtAreaDual(plot.area, plot.unit)}</p>
               </div>
-              <button onclick="openEditKhetSheet('${plot.id}')" class="px-2 py-1 rounded-lg bg-canvas text-sub hover:text-ink text-[10.5px] font-bold">Edit</button>
+              <button onclick="openEditKhetSheet('${plot.id}')" class="px-2 py-1 rounded-lg bg-canvas text-sub hover:text-ink text-[10.5px] font-bold">Khet Edit</button>
             </div>
 
             ${stockCrop ? `
@@ -1852,6 +1849,7 @@
                   <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${crop.status === 'stock' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">
                     ${crop.status === 'stock' ? 'Stock Mein' : 'Final'}
                   </span>
+                  <button onclick="openEditCropSheet('${crop.id}')" class="px-2 py-0.5 rounded-lg bg-canvas border border-line text-[10px] font-extrabold text-sub hover:text-ink">Edit</button>
                 </div>
                 <p class="text-[11px] font-semibold text-sub mt-0.5">
                   ${plot ? plot.name : 'Khet'} · ${crop.season || ''} · ${crop.lockedAge || 0} Din mein kati
@@ -2818,6 +2816,136 @@
       closeSheet();
       renderAll();
       showToast(`${plot.name} mein ${name} boya gaya`);
+    }
+
+    // 4B. EDIT / DELETE EXISTING CROP SHEET (Buwai Tarikh, Naam, Season, Katai Tarikh & Utpadan)
+    function openEditCropSheet(cropId) {
+      const crop = getCrop(cropId);
+      if (!crop) return;
+      const plot = getPlot(crop.plotId);
+      const isGrowing = crop.status === 'growing';
+      const curAge = isGrowing
+        ? diffDays(crop.sowingDate)
+        : diffDays(crop.sowingDate, crop.harvestDate || TODAY);
+      const curStage = getStage(curAge);
+      const expCount = state.expenses.filter(e => e.cropId === crop.id).length;
+
+      const seasons = ['Rabi 2026-27', 'Zaid 2027', 'Kharif 2027', 'Kharif 2026', 'Rabi 2025-26'];
+      if (crop.season && !seasons.includes(crop.season)) seasons.unshift(crop.season);
+
+      const html = `
+        <form onsubmit="submitEditCropForm(event, '${crop.id}')" class="space-y-3.5">
+          <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex items-center justify-between gap-2">
+            <div>
+              <p class="text-xs font-extrabold text-emerald-900">${plot ? plot.name : 'Khet'} · ${isGrowing ? 'Khet Mein' : crop.status === 'stock' ? 'Stock Mein' : 'Final'}</p>
+              <p id="ec-age-preview" class="text-[11px] font-bold text-emerald-800 mt-0.5 tabular">Umar: ${curAge} Din (${curStage.name})</p>
+            </div>
+            <span class="px-2 py-1 rounded-lg bg-white border border-emerald-200 text-[10px] font-extrabold text-sub">${expCount} Kharch</span>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-extrabold text-sub mb-1">Fasal ka Naam</label>
+            <input type="text" id="ec-name" required value="${crop.name}" class="w-full bg-canvas border border-line rounded-xl px-3 py-2.5 text-sm font-bold text-ink">
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-extrabold text-sub mb-1">Season</label>
+              <select id="ec-season" class="w-full bg-canvas border border-line rounded-xl px-2.5 py-2.5 text-xs font-extrabold">
+                ${seasons.map(s => `<option value="${s}" ${crop.season === s ? 'selected' : ''}>${s}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-extrabold text-sub mb-1">Buwai Tarikh</label>
+              <input type="date" id="ec-sow-date" required value="${crop.sowingDate || TODAY}" onchange="updateCropEditAgePrev(${isGrowing})" class="w-full bg-canvas border border-line rounded-xl px-2.5 py-2 text-xs font-extrabold text-ink">
+            </div>
+          </div>
+
+          ${!isGrowing ? `
+            <div class="grid grid-cols-2 gap-2 pt-1 border-t border-line">
+              <div>
+                <label class="block text-[11px] font-extrabold text-sub mb-1">Katai Tarikh</label>
+                <input type="date" id="ec-harvest-date" required value="${crop.harvestDate || TODAY}" onchange="updateCropEditAgePrev(false)" class="w-full bg-canvas border border-line rounded-xl px-2.5 py-2 text-xs font-extrabold text-ink">
+              </div>
+              <div>
+                <label class="block text-[11px] font-extrabold text-sub mb-1">Kul Utpadan (Qtl)</label>
+                <input type="number" step="0.1" min="0.1" id="ec-yield-qty" required value="${crop.totalQty || 0}" class="w-full bg-canvas border border-line rounded-xl px-3 py-2 text-sm font-extrabold tabular">
+              </div>
+            </div>
+          ` : ''}
+
+          <button type="submit" class="w-full py-3 rounded-2xl text-white font-extrabold text-sm shadow-cta" style="background: linear-gradient(135deg, #0A3628 0%, #0F766E 100%);">
+            Fasal Badlav Save Karein
+          </button>
+
+          <div class="pt-2 border-t border-line">
+            <button type="button" id="btn-del-crop" onclick="handleCropDeleteClick('${crop.id}')"
+              class="w-full py-2.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-extrabold transition">
+              Galat Fasal? Delete Karein${expCount ? ` (${expCount} kharch bhi hatenge)` : ''}
+            </button>
+          </div>
+        </form>
+      `;
+      openSheet('Fasal Edit Karein', html);
+    }
+
+    function updateCropEditAgePrev(isGrowing) {
+      const sow = document.getElementById('ec-sow-date')?.value;
+      const harv = document.getElementById('ec-harvest-date')?.value;
+      const el = document.getElementById('ec-age-preview');
+      if (!sow || !el) return;
+      const d = isGrowing ? diffDays(sow, TODAY) : diffDays(sow, harv || TODAY);
+      const stg = getStage(d);
+      el.textContent = isGrowing ? `Nayi Umar: ${d} Din (${stg.name})` : `Katai Duration: ${d} Din`;
+    }
+
+    function submitEditCropForm(e, cropId) {
+      e.preventDefault();
+      const crop = getCrop(cropId);
+      if (!crop) return;
+      const name = document.getElementById('ec-name').value.trim();
+      const season = document.getElementById('ec-season').value;
+      const sowingDate = document.getElementById('ec-sow-date').value;
+      if (!name || !sowingDate) return;
+
+      crop.name = name;
+      crop.season = season;
+      crop.sowingDate = sowingDate;
+
+      if (crop.status !== 'growing') {
+        const hDate = document.getElementById('ec-harvest-date')?.value || crop.harvestDate || TODAY;
+        const qty = parseFloat(document.getElementById('ec-yield-qty')?.value);
+        crop.harvestDate = hDate;
+        crop.lockedAge = diffDays(sowingDate, hDate);
+        if (qty > 0) crop.totalQty = qty;
+      }
+
+      saveState();
+      closeSheet();
+      renderAll();
+      showToast(`${crop.name} update ho gayi!`);
+    }
+
+    function handleCropDeleteClick(cropId) {
+      const key = `crop:${cropId}`;
+      const btn = document.getElementById('btn-del-crop');
+      if (confirmDeleteKey === key) {
+        confirmDeleteKey = null;
+        const crop = getCrop(cropId);
+        state.expenses = state.expenses.filter(e => e.cropId !== cropId);
+        state.crops = state.crops.filter(c => c.id !== cropId);
+        if (reportFilter === cropId) reportFilter = 'all';
+        saveState();
+        closeSheet();
+        renderAll();
+        showToast(`${crop ? crop.name : 'Fasal'} delete ho gayi`);
+      } else {
+        confirmDeleteKey = key;
+        if (btn) {
+          btn.textContent = 'Pakka Delete Karein? (Dobara Tap Karein)';
+          btn.className = 'w-full py-2.5 rounded-xl bg-rose-600 text-white text-xs font-extrabold shadow-sm transition';
+        }
+      }
     }
 
     // 5. MANDI BIKRI SHEET
