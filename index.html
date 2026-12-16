@@ -197,7 +197,7 @@
               </div>
               <span id="feed-meta" class="text-[11px] font-extrabold text-sub tabular shrink-0"></span>
             </div>
-            <!-- Scope & Type Filter Pills (Sabhi Active Faslein + Kharch + Udhaar Jama + Bikri) -->
+            <!-- Scope & Type Filter Pills -->
             <div id="feed-filter-bar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
             <div id="home-daily-feed" class="space-y-2"></div>
           </div>
@@ -205,12 +205,12 @@
         </div>
       </section>
 
-      <!-- ==================== TAB 2: STOCK & HISTORY ==================== -->
+      <!-- ==================== TAB 2: STOCK, GODOWN & WAREHOUSE ==================== -->
       <section id="tab-stock" class="hidden">
         <div class="text-white px-4 pt-4 pb-4 rounded-b-[24px] shadow-md" style="background: linear-gradient(135deg, #0C3629 0%, #165640 100%);">
           <div class="flex items-center justify-between gap-2 mb-3">
             <div>
-              <h2 class="text-base font-extrabold leading-tight">Stock & Warehouse</h2>
+              <h2 class="text-base font-extrabold leading-tight">Stock, Godown & Warehouse</h2>
               <p id="stock-header-badge" class="text-[11px] font-semibold text-emerald-200/90 tabular mt-0.5"></p>
             </div>
             <button onclick="openOldStockSheet()" class="px-2.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#0A3628] text-[11px] font-extrabold shadow-sm shrink-0 active:scale-95 transition">
@@ -221,7 +221,7 @@
             <button id="stock-sub-active" onclick="stockSubTab='stock'; renderStockTab()" class="py-1.5 rounded-lg text-xs font-extrabold transition">Stock Mein</button>
             <button id="stock-sub-final" onclick="stockSubTab='final'; renderStockTab()" class="py-1.5 rounded-lg text-xs font-extrabold transition">Hisab Final</button>
           </div>
-          <!-- 2-Section Filter Pills (Visible in Stock Mein tab) -->
+          <!-- 2-Section Filter Pills -->
           <div id="stock-section-pills" class="flex items-center gap-1.5 mt-2.5 overflow-x-auto no-scrollbar"></div>
         </div>
         <div id="stock-list" class="px-3.5 pt-3.5 space-y-4"></div>
@@ -255,7 +255,7 @@
             <button onclick="toggleEl('udhaar-add-party')" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-bold">+ Naya Malik</button>
           </div>
           <form id="udhaar-add-party" onsubmit="submitUdhaarParty(event)" class="hidden mt-3 bg-white/15 backdrop-blur-sm border border-white/20 rounded-xl p-2.5 flex gap-1.5">
-            <input type="text" id="up-name" required placeholder="Malik / Dukan / Warehouse" class="flex-1 bg-white text-ink rounded-lg px-2.5 py-1.5 text-xs font-bold">
+            <input type="text" id="up-name" required placeholder="Malik / Dukan / Godown / WH" class="flex-1 bg-white text-ink rounded-lg px-2.5 py-1.5 text-xs font-bold">
             <select id="up-role" class="bg-white text-ink rounded-lg px-2 py-1.5 text-xs font-bold">
               <option value="Tractor">Tractor</option>
               <option value="Khad-Beej">Khad-Beej</option>
@@ -573,7 +573,7 @@
         {
           id: 'cat-mandi', name: 'Mandi & Warehouse', color: '#0D9488', bg: '#CCFBF1', hidden: false,
           subs: [
-            { id: 's-whr', name: 'Warehouse Kiraya', uom: 'Mahina' },
+            { id: 's-whr', name: 'Warehouse / Godown Kiraya', uom: 'Mahina' },
             { id: 's-pkp', name: 'Pickup / Trolley', uom: 'Trip' },
             { id: 's-ham', name: 'Hammali & Tulai', uom: 'Quintal' },
             { id: 's-bar', name: 'Bardana / Bori', uom: 'Nag' }
@@ -585,7 +585,7 @@
     function ensureWarehouseSubCategory(cats) {
       const mCat = cats.find(c => c.id === 'cat-mandi');
       if (mCat && !mCat.subs.some(s => s.id === 's-whr')) {
-        mCat.subs.unshift({ id: 's-whr', name: 'Warehouse Kiraya', uom: 'Mahina' });
+        mCat.subs.unshift({ id: 's-whr', name: 'Warehouse / Godown Kiraya', uom: 'Mahina' });
       }
       return cats;
     }
@@ -635,7 +635,7 @@
     let expandedExpId = null;
     let confirmDeleteKey = null;
     let settingsTab = 'khet';
-    let stockSubTab = 'stock';     // 'stock' | 'final'
+    let stockSubTab = 'stock';      // 'stock' | 'final'
     let stockSectionFilter = 'all'; // 'all' | 'khet' | 'old'
     let reportFilter = 'all';
     let udhaarRoleFilter = 'all';
@@ -743,19 +743,23 @@
         .reduce((s, e) => s + Number(e.amount), 0);
     }
 
+    // Handles BOTH Warehouse (per Bori/Qtl/month) AND Kiraye ka Godown (Flat ₹/month)
     function cropEstimatedWarehouseRent(crop) {
-      if (!crop || crop.storageType !== 'warehouse' || !crop.wh) return { months: 0, estTotal: 0, paid: 0, pending: 0 };
+      if (!crop || (crop.storageType !== 'warehouse' && crop.storageType !== 'godown') || !crop.wh) {
+        return { months: 0, estTotal: 0, paid: 0, pending: 0, isFlat: false };
+      }
       const inDate = crop.wh.inDate || crop.harvestDate || TODAY;
       const endDate = crop.status === 'final' && crop.finalDate ? crop.finalDate : TODAY;
       const months = diffMonthsApprox(inDate, endDate);
       const rate = Number(crop.wh.monthlyRate) || 0;
-      const basis = crop.wh.rateBasis === 'bori'
-        ? (Number(crop.wh.bags) || 0)
-        : (Number(crop.totalQty) || 0);
+      const isFlat = crop.storageType === 'godown' || crop.wh.rateBasis === 'flat';
+      const basis = isFlat
+        ? 1
+        : (crop.wh.rateBasis === 'bori' ? (Number(crop.wh.bags) || 0) : (Number(crop.totalQty) || 0));
       const estTotal = Math.round(months * basis * rate);
       const paid = cropWarehouseRentPaid(crop.id);
       const pending = Math.max(0, estTotal - paid);
-      return { months, estTotal, paid, pending, basis };
+      return { months, estTotal, paid, pending, basis, isFlat };
     }
 
     function cropSalesRev(crop) {
@@ -1518,14 +1522,19 @@
           const net = rev - lagat;
           const rem = Math.max(0, +((crop.totalQty || 0) - (crop.soldQty || 0)).toFixed(2));
           const breakEven = cropBreakEven(crop);
+          const isRented = (crop.storageType === 'warehouse' || crop.storageType === 'godown') && crop.wh;
           const whInfo = cropEstimatedWarehouseRent(crop);
+          const placeTitle = crop.storageType === 'godown'
+            ? `Kiraye ka Godown: ${escHtml(crop.wh.name)}`
+            : (crop.storageType === 'warehouse' ? `Warehouse: ${escHtml(crop.wh.name)}` : 'Apna Ghar / Khet Stock');
+
           answerHtml = `
             <div class="rounded-2xl border border-amber-200 bg-amber-50/75 p-3.5 space-y-3">
               <div class="flex items-start justify-between gap-2">
                 <div>
                   <p class="text-[11px] font-bold text-amber-900">Break-Even Bhav (Lagat/Qtl)</p>
                   <p class="text-2xl font-extrabold text-[#0A3628] tabular">${breakEven > 0 ? fmtINR(breakEven) + ' / Qtl' : 'Wajan darj karein'}</p>
-                  <p class="text-[10.5px] font-semibold text-amber-900/90 mt-0.5">${crop.storageType === 'warehouse' && crop.wh ? `Warehouse: ${escHtml(crop.wh.name)}` : 'Ghar / Khet Stock'}</p>
+                  <p class="text-[10.5px] font-semibold text-amber-900/90 mt-0.5">${placeTitle}</p>
                 </div>
                 <span class="px-2.5 py-1 rounded-xl bg-white border border-amber-200 text-xs font-extrabold text-amber-900 tabular">${crop.qtyUnknown && !crop.totalQty ? 'Andaza Stock' : rem + ' Qtl Baki'}</span>
               </div>
@@ -1534,9 +1543,11 @@
                 <div class="border-x border-line"><p class="text-[9.5px] font-bold text-mute">Bikri (${crop.soldQty || 0} Qtl)</p><p class="text-xs font-extrabold text-emerald-700 tabular">${fmtINR(rev)}</p></div>
                 <div><p class="text-[9.5px] font-bold text-mute">${net >= 0 ? 'Munafa' : 'Baki Vasooli'}</p><p class="text-xs font-extrabold tabular ${net >= 0 ? 'text-emerald-700' : 'text-amber-800'}">${net >= 0 ? '+' : ''}${fmtINR(net)}</p></div>
               </div>
-              ${crop.storageType === 'warehouse' && crop.wh ? `
-                <div class="bg-white rounded-xl p-2.5 border border-indigo-200 text-[11px] space-y-1">
-                  <p class="font-extrabold text-indigo-900">Warehouse Kiraya Meter (${fmtDurationMonths(whInfo.months)})</p>
+              ${isRented ? `
+                <div class="bg-white rounded-xl p-2.5 border ${crop.storageType === 'godown' ? 'border-purple-200' : 'border-indigo-200'} text-[11px] space-y-1">
+                  <p class="font-extrabold ${crop.storageType === 'godown' ? 'text-purple-900' : 'text-indigo-900'}">
+                    ${crop.storageType === 'godown' ? 'Flat Godown Kiraya Meter' : 'Warehouse Kiraya Meter'} (${fmtDurationMonths(whInfo.months)})
+                  </p>
                   <div class="flex justify-between font-bold text-sub tabular">
                     <span>Andaza Kul: ${fmtINR(whInfo.estTotal)}</span>
                     <span class="text-emerald-700">Jama: ${fmtINR(whInfo.paid)}</span>
@@ -1870,7 +1881,6 @@
         const kv = computeCalcKhadView();
 
         bodyTabHtml = `
-          <!-- Step 1: Mix Khaad List -->
           <div class="bg-canvas/55 border border-line rounded-2xl p-3 space-y-2">
             <div class="flex items-center justify-between">
               <label class="text-[11px] font-extrabold text-ink">1. Mix Khaad Jodein (DAP / Potash / Urea)</label>
@@ -1896,7 +1906,6 @@
             </div>
           </div>
 
-          <!-- Step 2: Mix ke baad Kul Balti -->
           <div class="bg-canvas/55 border border-line rounded-2xl p-3 space-y-2">
             <label class="block text-[11px] font-extrabold text-ink">2. Mix Karne ke Baad Kul Balti</label>
             <div class="grid grid-cols-2 gap-1.5 bg-white p-1 rounded-xl border border-line">
@@ -1916,12 +1925,10 @@
             `}
           </div>
 
-          <!-- Step 3: Balti -> Row Result -->
           <div id="calc-result-box">${kv.resultHtml}</div>
         `;
       } else {
         bodyTabHtml = `
-          <!-- Step 1: Tanki / Bigha -->
           <div class="bg-canvas/55 border border-line rounded-2xl p-3 space-y-2.5">
             <div class="grid grid-cols-2 gap-1.5 bg-white p-1 rounded-xl border border-line">
               <button type="button" onclick="calcState.sprayMode='per_bigha'; renderCalcSheet()" class="py-1.5 rounded-lg text-[10.5px] font-extrabold transition ${calcState.sprayMode==='per_bigha' ? 'bg-[#0A3628] text-white' : 'text-sub'}">Bigha ke Hisab se Tanki</button>
@@ -1951,7 +1958,6 @@
             </div>
           </div>
 
-          <!-- Step 2: Dawai Dose per Tanki -->
           <div class="bg-canvas/55 border border-line rounded-2xl p-3 space-y-2">
             <div class="flex items-center justify-between">
               <label class="text-[11px] font-extrabold text-ink">Dawai Dose (Prati 1 Tanki — Optional)</label>
@@ -1976,14 +1982,12 @@
             </div>
           </div>
 
-          <!-- Step 3: Spray Result -->
           <div id="calc-result-box">${computeCalcSprayResultHtml()}</div>
         `;
       }
 
       const html = `
         <div class="space-y-3">
-          <!-- Fasal Selector + Area + Row/Watta/Naali -->
           <div class="bg-canvas/70 border border-line rounded-2xl p-3 space-y-2">
             <div>
               <label class="block text-[10.5px] font-extrabold text-sub mb-1">Fasal Chunein (Row & Bigha Auto-Load)</label>
@@ -2014,7 +2018,6 @@
             </div>
           </div>
 
-          <!-- Mode Tabs -->
           <div class="grid grid-cols-2 gap-1.5 bg-canvas p-1 rounded-xl border border-line">
             <button type="button" onclick="calcState.tab='khad'; renderCalcSheet()" class="py-2 rounded-lg text-xs font-extrabold transition ${calcState.tab==='khad' ? 'bg-[#0A3628] text-white shadow-sm' : 'text-sub'}">Mix Khaad (Balti → ${unitShort})</button>
             <button type="button" onclick="calcState.tab='spray'; renderCalcSheet()" class="py-2 rounded-lg text-xs font-extrabold transition ${calcState.tab==='spray' ? 'bg-purple-700 text-white shadow-sm' : 'text-sub'}">Spray (Tanki → ${unitShort})</button>
@@ -2065,24 +2068,40 @@
       document.getElementById('hero-udhaar-bar').style.width = `${udhaarPct}%`;
     }
 
-    // ==================== STOCK & WAREHOUSE EXTRA HELPERS ====================
+    // ==================== STOCK, GODOWN & WAREHOUSE EXTRA HELPERS ====================
     function cropBagsSold(crop) {
       return +((crop && crop.sales) || []).reduce((s, x) => s + (Number(x.bags) || 0), 0).toFixed(2);
     }
 
     function cropRemainingBags(crop) {
-      if (!crop || crop.storageType !== 'warehouse' || !crop.wh) return 0;
+      if (!crop || (crop.storageType !== 'warehouse' && crop.storageType !== 'godown') || !crop.wh) return 0;
       const tot = Number(crop.wh.bags) || 0;
       return Math.max(0, +(tot - cropBagsSold(crop)).toFixed(2));
     }
 
     function cropLocationLabel(crop) {
       if (!crop) return 'Ghar';
+      if (crop.storageType === 'godown' && crop.wh) {
+        const nm = crop.wh.name || 'Kiraye ka Godown';
+        return crop.wh.block ? `${nm} · ${crop.wh.block}` : nm;
+      }
       if (crop.storageType === 'warehouse' && crop.wh) {
         const nm = crop.wh.name || 'Warehouse';
         return crop.wh.block ? `${nm} · ${crop.wh.block}` : nm;
       }
-      return crop.storageLabel || 'Ghar Godown';
+      return crop.storageLabel || 'Apna Ghar';
+    }
+
+    function saleLocBadgeText(locType) {
+      if (locType === 'warehouse') return 'Warehouse se';
+      if (locType === 'godown') return 'Godown se';
+      return 'Ghar se';
+    }
+
+    function saleLocBadgeClass(locType) {
+      if (locType === 'warehouse') return 'bg-indigo-100 text-indigo-900';
+      if (locType === 'godown') return 'bg-purple-100 text-purple-900';
+      return 'bg-teal-100 text-teal-900';
     }
 
     // ==================== RENDER: TAB 1 (KHET HOME) ====================
@@ -2229,7 +2248,6 @@
             </div>
           </div>
 
-          <!-- 4-Step Crop Stage Bar -->
           <div class="grid grid-cols-4 gap-1">
             ${['Ankuran', 'Badhwar', 'Phool', 'Katai'].map((lbl, i) => `
               <div class="space-y-1">
@@ -2239,7 +2257,6 @@
             `).join('')}
           </div>
 
-          <!-- Quick Action Row -->
           <div class="grid grid-cols-4 gap-1.5">
             <button onclick="openKharchSheet('${activeCrop.id}')" class="py-2 rounded-xl bg-[#0A3628] text-white text-[10.5px] font-extrabold shadow-sm">+ Kharch</button>
             <button onclick="openCalcSheet('${activeCrop.id}')" class="py-2 rounded-xl bg-emerald-100 text-[#0A3628] border border-emerald-300 text-[10.5px] font-extrabold">Khaad/Spray</button>
@@ -2401,7 +2418,7 @@
                   </div>
                   <div class="flex items-center justify-between gap-2 mt-0.5">
                     <p class="text-[10.5px] font-semibold text-sub truncate">${s.qty} Qtl × ${fmtINR(s.rate)} · ${fmtDate(s.date)}</p>
-                    <span class="px-1.5 py-0.5 rounded-md text-[9.5px] font-extrabold bg-teal-100 text-teal-900 shrink-0">${s.locationType === 'warehouse' ? 'Warehouse se' : 'Ghar se'}</span>
+                    <span class="px-1.5 py-0.5 rounded-md text-[9.5px] font-extrabold shrink-0 ${saleLocBadgeClass(s.locationType)}">${saleLocBadgeText(s.locationType)}</span>
                   </div>
                 </div>
               </button>
@@ -2409,7 +2426,7 @@
                 <div class="px-3 pb-3 pt-2 border-t border-line/70 bg-teal-50/35 space-y-2 fade-in">
                   <div class="bg-white rounded-xl px-2.5 py-2 border border-line/60 text-[11px] space-y-0.5">
                     <p class="font-extrabold text-ink">${s.qty} Qtl${s.bags ? ` (${s.bags} Bori)` : ''} × ${fmtINR(s.rate)} = ${fmtINR(s.total)}</p>
-                    <p class="font-semibold text-sub">Location: ${s.locationType === 'warehouse' ? 'Warehouse se' : 'Ghar se'}${s.locationLabel ? ' (' + escHtml(s.locationLabel) + ')' : ''}${s.billNo ? ' · #' + escHtml(s.billNo) : ''}</p>
+                    <p class="font-semibold text-sub">Location: ${saleLocBadgeText(s.locationType)}${s.locationLabel ? ' (' + escHtml(s.locationLabel) + ')' : ''}${s.billNo ? ' · #' + escHtml(s.billNo) : ''}</p>
                   </div>
                   <div class="flex items-center gap-2">
                     <button type="button" onclick="openEditSaleSheet('${c.id}','${s.id}')" class="flex-1 py-2 rounded-xl bg-white border border-line text-ink text-xs font-extrabold">Edit Bikri</button>
@@ -2485,7 +2502,7 @@
       }).join('');
     }
 
-    // ==================== RENDER: TAB 2 (2-SECTION STOCK & WAREHOUSE) ====================
+    // ==================== RENDER: TAB 2 (2-SECTION STOCK, GODOWN & WAREHOUSE) ====================
     function renderStockTab() {
       const listEl = document.getElementById('stock-list');
       const badgeEl = document.getElementById('stock-header-badge');
@@ -2497,8 +2514,8 @@
       const finalStocks = state.crops.filter(c => c.status === 'final');
       const khetStocks = activeStocks.filter(c => c.stockSource !== 'old');
       const oldStocks = activeStocks.filter(c => c.stockSource === 'old');
-      const whPendingTotal = activeStocks
-        .filter(c => c.storageType === 'warehouse')
+      const rentPendingTotal = activeStocks
+        .filter(c => c.storageType === 'warehouse' || c.storageType === 'godown')
         .reduce((s, c) => s + cropEstimatedWarehouseRent(c).pending, 0);
 
       if (btnActive) {
@@ -2511,9 +2528,10 @@
       }
 
       if (badgeEl) {
-        const gharCnt = activeStocks.filter(c => c.storageType !== 'warehouse').length;
+        const gharCnt = activeStocks.filter(c => c.storageType !== 'warehouse' && c.storageType !== 'godown').length;
+        const gdCnt = activeStocks.filter(c => c.storageType === 'godown').length;
         const whCnt = activeStocks.filter(c => c.storageType === 'warehouse').length;
-        badgeEl.textContent = `Ghar: ${gharCnt} · Warehouse: ${whCnt}${whPendingTotal > 0 ? ` · Baki Kiraya ~${fmtINR(whPendingTotal)}` : ''}`;
+        badgeEl.textContent = `Ghar: ${gharCnt} · Godown: ${gdCnt} · WH: ${whCnt}${rentPendingTotal > 0 ? ` · Baki Kiraya ~${fmtINR(rentPendingTotal)}` : ''}`;
       }
 
       if (pillsEl) {
@@ -2560,10 +2578,10 @@
               <p class="text-sm font-extrabold text-ink">Abhi Stock Khali Hai</p>
               <p class="text-[11.5px] font-semibold text-sub mt-1">
                 1. Khet se fasal katne par woh <strong>Khet se Aaya Stock</strong> mein aayegi.<br>
-                2. Pichhli fasal (Soyabean, Kapas ya Warehouse Dollar Chana) jodne ke liye neeche button dabayein.
+                2. Pichhli fasal (Apna Ghar, Kiraye ka Godown, ya Warehouse) jodne ke liye neeche button dabayein.
               </p>
             </div>
-            <button onclick="openOldStockSheet()" class="px-4 py-2.5 rounded-xl bg-[#0A3628] text-white text-xs font-extrabold shadow-sm">+ Purana Stock Jodein (Ghar / Warehouse)</button>
+            <button onclick="openOldStockSheet()" class="px-4 py-2.5 rounded-xl bg-[#0A3628] text-white text-xs font-extrabold shadow-sm">+ Purana Stock Jodein (Ghar / Godown / WH)</button>
           </div>
         `;
         return;
@@ -2600,7 +2618,7 @@
             ${oldStocks.length
               ? oldStocks.map(c => renderStockCard(c, false)).join('')
               : `<div class="bg-card/80 border border-line rounded-2xl p-3.5 text-center space-y-2">
-                  <p class="text-xs font-semibold text-sub">App se pehle ka purana maal (jaise Soyabean, Kapas ya Warehouse ka Dollar Chana) yahan add karein.</p>
+                  <p class="text-xs font-semibold text-sub">App se pehle ka purana maal (Apna Ghar, Kiraye ka Godown, ya Warehouse) yahan add karein.</p>
                   <button onclick="openOldStockSheet()" class="px-3 py-1.5 rounded-xl bg-amber-500 text-white text-[11px] font-extrabold">+ Purana Stock Add Karein</button>
                 </div>`}
           </div>
@@ -2614,6 +2632,8 @@
       const plot = crop.plotId ? getPlot(crop.plotId) : null;
       const isOld = crop.stockSource === 'old';
       const isWh = crop.storageType === 'warehouse' && crop.wh;
+      const isGd = crop.storageType === 'godown' && crop.wh;
+      const isRented = isWh || isGd;
       const lagat = cropLagat(crop.id);
       const rev = cropSalesRev(crop);
       const net = rev - lagat;
@@ -2626,23 +2646,25 @@
       const estQty = crop.estimatedQty != null ? Number(crop.estimatedQty) : (crop.qtyUnknown && totalQty > 0 ? totalQty : null);
       const estDiff = (estQty != null && estQty > 0 && soldQty > 0) ? +(soldQty - estQty).toFixed(2) : null;
 
-      const whRent = isWh ? cropEstimatedWarehouseRent(crop) : null;
-      const whTotalBags = isWh ? (Number(crop.wh.bags) || 0) : 0;
-      const whSoldBags = isWh ? cropBagsSold(crop) : 0;
-      const whRemBags = isWh ? cropRemainingBags(crop) : 0;
+      const whRent = isRented ? cropEstimatedWarehouseRent(crop) : null;
+      const whTotalBags = isRented ? (Number(crop.wh.bags) || 0) : 0;
+      const whRemBags = isRented ? cropRemainingBags(crop) : 0;
 
       const finalKey = 'fin-' + crop.id;
+      const cardBorder = isGd ? 'border-purple-300' : (isWh ? 'border-indigo-300' : 'border-line');
+      const locBadgeCls = isGd ? 'bg-purple-100 text-purple-900' : (isWh ? 'bg-indigo-100 text-indigo-900' : 'bg-teal-100 text-teal-900');
+      const locBadgeTxt = isGd ? 'Kiraye ka Godown' : (isWh ? 'Warehouse' : 'Apna Ghar');
 
       return `
-        <div class="bg-card border ${isWh ? 'border-indigo-300' : 'border-line'} rounded-2xl p-3.5 shadow-card space-y-3">
+        <div class="bg-card border ${cardBorder} rounded-2xl p-3.5 shadow-card space-y-3">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
               <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="px-2 py-0.5 rounded-md text-[9.5px] font-extrabold ${isOld ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-[#0A3628]'}">
                   ${isOld ? 'Purana Stock' : 'Khet se'}
                 </span>
-                <span class="px-2 py-0.5 rounded-md text-[9.5px] font-extrabold ${isWh ? 'bg-indigo-100 text-indigo-900' : 'bg-teal-100 text-teal-900'}">
-                  ${isWh ? 'Warehouse' : 'Ghar'}
+                <span class="px-2 py-0.5 rounded-md text-[9.5px] font-extrabold ${locBadgeCls}">
+                  ${locBadgeTxt}
                 </span>
                 ${isFinal ? `<span class="px-2 py-0.5 rounded-md text-[9.5px] font-extrabold bg-slate-800 text-white">Final</span>` : ''}
               </div>
@@ -2650,13 +2672,62 @@
                 ${escHtml(crop.name)}${plot ? ` <span class="text-xs font-bold text-sub">(${escHtml(plot.name)})</span>` : ''}
               </h4>
               <p class="text-[10.5px] font-semibold text-sub mt-0.5">
-                ${escHtml(crop.season || '')}${crop.harvestDate ? ` · Katai: ${fmtDate(crop.harvestDate)}` : ''}${isWh && crop.wh.inDate ? ` · In: ${fmtDate(crop.wh.inDate)}` : ''}
+                ${escHtml(crop.season || '')}${crop.harvestDate ? ` · Katai: ${fmtDate(crop.harvestDate)}` : ''}${isRented && crop.wh.inDate ? ` · In: ${fmtDate(crop.wh.inDate)}` : ''}
               </p>
             </div>
             <button type="button" onclick="openEditCropSheet('${crop.id}')" class="px-2.5 py-1 rounded-lg bg-canvas border border-line text-[10.5px] font-extrabold text-sub shrink-0">Edit</button>
           </div>
 
-          ${isWh ? `
+          ${isGd ? `
+            <div class="rounded-xl bg-purple-50/75 border border-purple-200 p-2.5 space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <p class="text-xs font-extrabold text-purple-950 truncate">${escHtml(crop.wh.name || 'Kiraye ka Godown')}</p>
+                  <p class="text-[10.5px] font-bold text-purple-800">
+                    ${crop.wh.block ? `Jagah: ${escHtml(crop.wh.block)} · ` : ''}Fixed Mahina Kiraya (Kitna bhi Maal)
+                  </p>
+                </div>
+                <span class="px-2 py-0.5 rounded-md bg-white border border-purple-200 text-[10.5px] font-extrabold text-purple-900 tabular shrink-0">
+                  ${crop.qtyUnknown && !isFinal
+                    ? (estQty ? `Andaza ~${estQty} Qtl` : 'Khula Stock')
+                    : `${remQty} Qtl Baki`}
+                </span>
+              </div>
+
+              <div class="flex items-center justify-between text-[11px] font-bold text-sub tabular">
+                <span>${crop.qtyUnknown && !isFinal ? (estQty ? `Andaza: ${estQty} Qtl` : 'Wajan: Bikri par pakka hoga') : `Kul: ${totalQty} Qtl`}${whTotalBags > 0 ? ` (${whRemBags}/${whTotalBags} Bori)` : ''}</span>
+                <span class="text-emerald-800">Becha: ${soldQty} Qtl</span>
+              </div>
+
+              ${estDiff !== null && (isFinal || soldQty > 0) ? `
+                <div class="bg-white rounded-lg px-2.5 py-1.5 border border-purple-200/80 flex items-center justify-between text-[10.5px] font-extrabold">
+                  <span class="text-sub">Andaza (${estQty} Qtl) vs Asli (${soldQty} Qtl)</span>
+                  <span class="tabular ${estDiff >= 0 ? 'text-emerald-700' : 'text-amber-800'}">${estDiff >= 0 ? '+' : ''}${estDiff} Qtl ${estDiff >= 0 ? 'zyada' : 'kam'}</span>
+                </div>
+              ` : ''}
+
+              <div class="bg-white rounded-xl p-2 border border-purple-200/80 space-y-1.5">
+                <div class="flex items-center justify-between text-[10.5px]">
+                  <span class="font-extrabold text-purple-900">Flat Kiraya Meter (${fmtDurationMonths(whRent.months)})</span>
+                  <span class="font-bold text-sub tabular">${fmtINR(crop.wh.monthlyRate || 0)} / Mahina (Fixed)</span>
+                </div>
+                <div class="grid grid-cols-3 gap-1 text-center pt-1 border-t border-purple-100">
+                  <div>
+                    <p class="text-[9px] font-bold text-mute">Andaza Kul</p>
+                    <p class="text-[11.5px] font-extrabold text-ink tabular">${fmtINR(whRent.estTotal)}</p>
+                  </div>
+                  <div class="border-x border-line">
+                    <p class="text-[9px] font-bold text-mute">Jama Kiraya</p>
+                    <p class="text-[11.5px] font-extrabold text-emerald-700 tabular">${fmtINR(whRent.paid)}</p>
+                  </div>
+                  <div>
+                    <p class="text-[9px] font-bold text-mute">Baki (~)</p>
+                    <p class="text-[11.5px] font-extrabold text-amber-800 tabular">${fmtINR(whRent.pending)}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ` : isWh ? `
             <div class="rounded-xl bg-indigo-50/75 border border-indigo-200 p-2.5 space-y-2">
               <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
@@ -2695,7 +2766,7 @@
           ` : `
             <div class="rounded-xl bg-teal-50/70 border border-teal-200 p-2.5 space-y-1.5">
               <div class="flex items-center justify-between gap-2">
-                <p class="text-xs font-extrabold text-teal-950">Location: ${escHtml(crop.storageLabel || 'Ghar Godown')}</p>
+                <p class="text-xs font-extrabold text-teal-950">Location: ${escHtml(crop.storageLabel || 'Apna Ghar')}</p>
                 <span class="px-2 py-0.5 rounded-md bg-white border border-teal-200 text-[10.5px] font-extrabold text-teal-900 tabular">
                   ${crop.qtyUnknown && !isFinal
                     ? (estQty ? `Andaza ~${estQty} Qtl` : 'Khula Stock (Andaza)')
@@ -2737,13 +2808,12 @@
               <p class="text-[10px] font-extrabold uppercase tracking-wider text-sub">Bikri History (${sales.length})</p>
               ${sales.map(s => {
                 const sKey = 'sale-' + s.id;
-                const isWhSale = s.locationType === 'warehouse';
                 return `
                   <div class="bg-white rounded-xl px-2.5 py-2 border border-line/70 flex items-center justify-between gap-2">
                     <div class="min-w-0">
                       <div class="flex items-center gap-1.5 flex-wrap">
-                        <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isWhSale ? 'bg-indigo-100 text-indigo-900' : 'bg-teal-100 text-teal-900'}">
-                          ${isWhSale ? 'Warehouse se' : 'Ghar se'}
+                        <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${saleLocBadgeClass(s.locationType)}">
+                          ${saleLocBadgeText(s.locationType)}
                         </span>
                         <span class="text-xs font-extrabold text-ink tabular">${s.qty} Qtl${s.bags ? ` (${s.bags} Bori)` : ''} × ${fmtINR(s.rate)}</span>
                       </div>
@@ -2767,24 +2837,24 @@
             </div>
           ` : ''}
 
-          ${isWh ? (() => {
+          ${isRented ? (() => {
             const rentExps = state.expenses
               .filter(e => e.cropId === crop.id && (e.isWarehouseRent || e.subId === 's-whr'))
               .sort((a, b) => new Date(b.date) - new Date(a.date));
             if (!rentExps.length) return '';
             return `
               <div class="space-y-1.5 pt-1 border-t border-line/70">
-                <p class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-900">Jama Kiraya Entries (${rentExps.length})</p>
+                <p class="text-[10px] font-extrabold uppercase tracking-wider ${isGd ? 'text-purple-900' : 'text-indigo-900'}">Jama Kiraya Entries (${rentExps.length})</p>
                 ${rentExps.map(re => {
                   const rKey = 'whr-' + re.id;
                   return `
-                    <div class="bg-indigo-50/50 rounded-xl px-2.5 py-2 border border-indigo-200/70 flex items-center justify-between gap-2">
+                    <div class="${isGd ? 'bg-purple-50/55 border-purple-200/70' : 'bg-indigo-50/50 border-indigo-200/70'} rounded-xl px-2.5 py-2 border flex items-center justify-between gap-2">
                       <div class="min-w-0">
-                        <p class="text-xs font-extrabold text-indigo-950 truncate">${escHtml(re.note || 'Warehouse Kiraya')}</p>
+                        <p class="text-xs font-extrabold ${isGd ? 'text-purple-950' : 'text-indigo-950'} truncate">${escHtml(re.note || 'Kiraya Jama')}</p>
                         <p class="text-[10px] font-semibold text-sub">${fmtDate(re.date)} · ${re.status === 'udhaar' ? 'Udhaar' : 'Cash/UPI'}${re.billNo ? ' · #' + escHtml(re.billNo) : ''}</p>
                       </div>
                       <div class="flex items-center gap-1.5 shrink-0">
-                        <span class="text-xs font-extrabold text-indigo-900 tabular">${fmtINR(re.amount)}</span>
+                        <span class="text-xs font-extrabold ${isGd ? 'text-purple-900' : 'text-indigo-900'} tabular">${fmtINR(re.amount)}</span>
                         <button type="button" onclick="openKharchSheet('${crop.id}','${re.id}')" class="px-1.5 py-1 rounded-lg bg-white border border-line text-[9.5px] font-extrabold text-ink">Edit</button>
                         <button type="button" onclick="requestConfirm('${rKey}', () => deleteExpense('${re.id}'))"
                           class="px-1.5 py-1 rounded-lg text-[9.5px] font-extrabold ${confirmDeleteKey === rKey ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-700'}">
@@ -2801,9 +2871,9 @@
           ${!isFinal ? `
             <div class="grid grid-cols-3 gap-1.5 pt-1">
               <button type="button" onclick="openSaleSheet('${crop.id}')" class="py-2 rounded-xl bg-[#0A3628] text-white text-[11px] font-extrabold shadow-sm">+ Bikri</button>
-              ${isWh
-                ? `<button type="button" onclick="openWarehouseRentSheet('${crop.id}')" class="py-2 rounded-xl bg-indigo-600 text-white text-[11px] font-extrabold shadow-sm">+ Kiraya</button>`
-                : `<button type="button" onclick="openWarehouseShiftSheet('${crop.id}')" class="py-2 rounded-xl bg-indigo-50 text-indigo-900 border border-indigo-200 text-[11px] font-extrabold">WH Shift</button>`}
+              ${isRented
+                ? `<button type="button" onclick="openWarehouseRentSheet('${crop.id}')" class="py-2 rounded-xl ${isGd ? 'bg-purple-700' : 'bg-indigo-600'} text-white text-[11px] font-extrabold shadow-sm">+ Kiraya</button>`
+                : `<button type="button" onclick="openWarehouseShiftSheet('${crop.id}')" class="py-2 rounded-xl bg-indigo-50 text-indigo-900 border border-indigo-200 text-[11px] font-extrabold">Godown/WH</button>`}
               <button type="button" onclick="requestConfirm('${finalKey}', () => markCropFinal('${crop.id}'))"
                 class="py-2 rounded-xl text-[11px] font-extrabold transition ${confirmDeleteKey === finalKey ? 'bg-amber-600 text-white' : 'bg-amber-100 text-amber-950 border border-amber-300'}">
                 ${confirmDeleteKey === finalKey ? 'Pakka Final?' : 'Hisab Final'}
@@ -2818,69 +2888,87 @@
       `;
     }
 
-    // ==================== WAREHOUSE KIRAYA SHEET ====================
+    // ==================== WAREHOUSE & GODOWN KIRAYA SHEET ====================
     function openWarehouseRentSheet(cropId, soldQtlHint = 0, soldBagsHint = 0) {
       const c = getCrop(cropId);
       if (!c || !c.wh) return;
+      const isGd = c.storageType === 'godown' || c.wh.rateBasis === 'flat';
       const whRent = cropEstimatedWarehouseRent(c);
       const approxMonths = whRent.months || 1;
-      const defQty = soldQtlHint > 0
-        ? (c.wh.rateBasis === 'bori' && soldBagsHint > 0 ? soldBagsHint : soldQtlHint)
-        : (c.wh.rateBasis === 'bori' ? (Number(c.wh.bags) || 0) : (Number(c.totalQty) || 0));
+      const defQty = isGd
+        ? 1
+        : (soldQtlHint > 0
+            ? (c.wh.rateBasis === 'bori' && soldBagsHint > 0 ? soldBagsHint : soldQtlHint)
+            : (c.wh.rateBasis === 'bori' ? (Number(c.wh.bags) || 0) : (Number(c.totalQty) || 0)));
       const defRate = Number(c.wh.monthlyRate) || 0;
-      const defAmt = Math.round(approxMonths * defQty * defRate);
+      const defAmt = isGd ? Math.round(1 * defRate) : Math.round(1 * defQty * defRate);
 
-      openSheet(`Warehouse Kiraya — ${c.wh.name}`, `
+      openSheet(`${isGd ? 'Godown Kiraya' : 'Warehouse Kiraya'} — ${c.wh.name}`, `
         <form onsubmit="submitWarehouseRent(event, '${c.id}')" class="space-y-3">
-          <div class="rounded-xl bg-indigo-50 border border-indigo-200 p-2.5 flex items-center justify-between text-xs">
+          <input type="hidden" id="wr-isflat" value="${isGd ? '1' : '0'}">
+          <div class="rounded-xl ${isGd ? 'bg-purple-50 border-purple-200' : 'bg-indigo-50 border-indigo-200'} border p-2.5 flex items-center justify-between text-xs">
             <div>
-              <p class="font-extrabold text-indigo-950">${escHtml(c.name)} (${fmtDurationMonths(approxMonths)})</p>
-              <p class="text-[10.5px] font-semibold text-indigo-800">Jama: ${fmtINR(whRent.paid)} · Andaza Baki: ${fmtINR(whRent.pending)}</p>
+              <p class="font-extrabold ${isGd ? 'text-purple-950' : 'text-indigo-950'}">${escHtml(c.name)} (${fmtDurationMonths(approxMonths)})</p>
+              <p class="text-[10.5px] font-semibold ${isGd ? 'text-purple-800' : 'text-indigo-800'}">Jama: ${fmtINR(whRent.paid)} · Andaza Baki: ${fmtINR(whRent.pending)}</p>
             </div>
-            <span class="px-2 py-1 rounded-lg bg-white border border-indigo-200 font-extrabold text-indigo-900 tabular">${fmtINR(defRate)}/Mah</span>
+            <span class="px-2 py-1 rounded-lg bg-white border ${isGd ? 'border-purple-200 text-purple-900' : 'border-indigo-200 text-indigo-900'} font-extrabold tabular">${fmtINR(defRate)}/Mah</span>
           </div>
 
           <div>
             <label class="block text-[11px] font-extrabold text-sub mb-1">Bhugtan ka Tarika Chunein</label>
             <input type="hidden" id="wr-mode" value="monthly">
             <div class="grid grid-cols-3 gap-1.5">
-              <button type="button" id="wr-m-monthly" onclick="setWhRentMode('monthly', ${approxMonths})" class="py-2 rounded-xl text-[10.5px] font-extrabold border bg-indigo-700 text-white border-indigo-700">Mahina-wise</button>
+              <button type="button" id="wr-m-monthly" onclick="setWhRentMode('monthly', ${approxMonths})" class="py-2 rounded-xl text-[10.5px] font-extrabold border ${isGd ? 'bg-purple-700 border-purple-700' : 'bg-indigo-700 border-indigo-700'} text-white">Mahina-wise</button>
               <button type="button" id="wr-m-yearly" onclick="setWhRentMode('yearly', ${approxMonths})" class="py-2 rounded-xl text-[10.5px] font-extrabold border bg-canvas text-sub border-line">Saal-wise (12m)</button>
-              <button type="button" id="wr-m-nikasi" onclick="setWhRentMode('nikasi', ${approxMonths})" class="py-2 rounded-xl text-[10.5px] font-extrabold border bg-canvas text-sub border-line">Nikasi Final</button>
+              <button type="button" id="wr-m-nikasi" onclick="setWhRentMode('nikasi', ${approxMonths})" class="py-2 rounded-xl text-[10.5px] font-extrabold border bg-canvas text-sub border-line">${isGd ? 'Khali Final' : 'Nikasi Final'}</button>
             </div>
           </div>
 
-          <div class="grid grid-cols-3 gap-1.5">
-            <div>
-              <label class="block text-[9.5px] font-bold text-sub mb-0.5">Kul Mahine</label>
-              <input type="number" step="0.5" id="wr-months" value="1" oninput="recalcWhRent()" class="w-full bg-canvas border border-line rounded-xl px-2.5 py-2 text-xs font-extrabold tabular">
+          ${isGd ? `
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] font-bold text-sub mb-1">Kul Mahine</label>
+                <input type="number" step="0.5" id="wr-months" value="1" oninput="recalcWhRent()" class="w-full bg-canvas border border-line rounded-xl px-3 py-2 text-xs font-extrabold tabular">
+                <input type="hidden" id="wr-qty" value="1">
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-sub mb-1">Flat Rate (₹ / Mahina)</label>
+                <input type="number" step="1" id="wr-rate" value="${defRate}" oninput="recalcWhRent()" class="w-full bg-canvas border border-line rounded-xl px-3 py-2 text-xs font-extrabold tabular">
+              </div>
             </div>
-            <div>
-              <label class="block text-[9.5px] font-bold text-sub mb-0.5">${c.wh.rateBasis === 'bori' ? 'Bori' : 'Quintal'}</label>
-              <input type="number" step="0.01" id="wr-qty" value="${defQty}" oninput="recalcWhRent()" class="w-full bg-canvas border border-line rounded-xl px-2.5 py-2 text-xs font-extrabold tabular">
+          ` : `
+            <div class="grid grid-cols-3 gap-1.5">
+              <div>
+                <label class="block text-[9.5px] font-bold text-sub mb-0.5">Kul Mahine</label>
+                <input type="number" step="0.5" id="wr-months" value="1" oninput="recalcWhRent()" class="w-full bg-canvas border border-line rounded-xl px-2.5 py-2 text-xs font-extrabold tabular">
+              </div>
+              <div>
+                <label class="block text-[9.5px] font-bold text-sub mb-0.5">${c.wh.rateBasis === 'bori' ? 'Bori' : 'Quintal'}</label>
+                <input type="number" step="0.01" id="wr-qty" value="${defQty}" oninput="recalcWhRent()" class="w-full bg-canvas border border-line rounded-xl px-2.5 py-2 text-xs font-extrabold tabular">
+              </div>
+              <div>
+                <label class="block text-[9.5px] font-bold text-sub mb-0.5">Rate (₹/Mah)</label>
+                <input type="number" step="0.5" id="wr-rate" value="${defRate}" oninput="recalcWhRent()" class="w-full bg-canvas border border-line rounded-xl px-2.5 py-2 text-xs font-extrabold tabular">
+              </div>
             </div>
-            <div>
-              <label class="block text-[9.5px] font-bold text-sub mb-0.5">Rate (₹/Mah)</label>
-              <input type="number" step="0.5" id="wr-rate" value="${defRate}" oninput="recalcWhRent()" class="w-full bg-canvas border border-line rounded-xl px-2.5 py-2 text-xs font-extrabold tabular">
-            </div>
-          </div>
+          `}
 
           <div class="grid grid-cols-2 gap-2">
             <div>
               <label class="block text-[11px] font-extrabold text-sub mb-1">Kul Kiraya Rashi (₹) *</label>
-              <input type="number" step="1" required id="wr-amt" value="${defAmt > 0 ? Math.round(1 * defQty * defRate) : ''}" class="w-full bg-emerald-50 border border-emerald-400 rounded-xl px-3 py-2.5 text-sm font-extrabold tabular text-[#0A3628]">
+              <input type="number" step="1" required id="wr-amt" value="${defAmt > 0 ? defAmt : ''}" class="w-full bg-emerald-50 border border-emerald-400 rounded-xl px-3 py-2.5 text-sm font-extrabold tabular text-[#0A3628]">
             </div>
             <div>
               <label class="block text-[11px] font-extrabold text-sub mb-1">Bhugtan Status</label>
               <select id="wr-status" onchange="document.getElementById('wr-party-box').classList.toggle('hidden', this.value!=='udhaar')" class="w-full bg-canvas border border-line rounded-xl px-2.5 py-2.5 text-xs font-extrabold">
                 <option value="paid">Cash / UPI Diye</option>
-                <option value="udhaar">Warehouse Khate Udhaar</option>
+                <option value="udhaar">Malik Khate Udhaar</option>
               </select>
             </div>
           </div>
 
           <div id="wr-party-box" class="hidden">
-            <label class="block text-[10.5px] font-bold text-amber-900 mb-1">Warehouse Malik Chunein</label>
+            <label class="block text-[10.5px] font-bold text-amber-900 mb-1">${isGd ? 'Godown Malik Chunein' : 'Warehouse Malik Chunein'}</label>
             <select id="wr-party" class="w-full bg-amber-50 border border-amber-300 rounded-xl px-3 py-2 text-xs font-extrabold">
               <option value="__auto__">${escHtml(c.wh.name)} (Auto-Link)</option>
               ${state.parties.map(p => `<option value="${p.id}">${escHtml(p.name)} (${p.role})</option>`).join('')}
@@ -2893,17 +2981,19 @@
               <input type="date" id="wr-date" value="${TODAY}" class="w-full bg-canvas border border-line rounded-xl px-2.5 py-2 text-xs font-bold">
             </div>
             <div>
-              <label class="block text-[10.5px] font-bold text-sub mb-1">Receipt No.</label>
+              <label class="block text-[10.5px] font-bold text-sub mb-1">Receipt / Parchi No.</label>
               <input type="text" id="wr-bill" value="${escHtml(c.wh.receiptNo || '')}" class="w-full bg-canvas border border-line rounded-xl px-2.5 py-2 text-xs font-bold">
             </div>
           </div>
 
           <div>
             <label class="block text-[10.5px] font-bold text-sub mb-1">Note (Optional)</label>
-            <input type="text" id="wr-note" placeholder="e.g. 2025-26 saal ka kiraya" class="w-full bg-canvas border border-line rounded-xl px-3 py-2 text-xs font-bold">
+            <input type="text" id="wr-note" placeholder="e.g. June mahine ka godown kiraya" class="w-full bg-canvas border border-line rounded-xl px-3 py-2 text-xs font-bold">
           </div>
 
-          <button type="submit" class="w-full py-3 rounded-xl bg-indigo-700 text-white text-sm font-extrabold shadow-sm">Warehouse Kiraya Save Karein</button>
+          <button type="submit" class="w-full py-3 rounded-xl ${isGd ? 'bg-purple-700' : 'bg-indigo-700'} text-white text-sm font-extrabold shadow-sm">
+            ${isGd ? 'Godown Kiraya Save Karein' : 'Warehouse Kiraya Save Karein'}
+          </button>
         </form>
       `);
     }
@@ -3087,8 +3177,8 @@
       if (!parties.length) {
         listEl.innerHTML = jamaBannerHtml + `
           <div class="bg-card border border-line rounded-2xl p-6 text-center shadow-card space-y-1.5">
-            <p class="text-sm font-extrabold text-ink">Koi Malik / Dukan / Warehouse nahi mila</p>
-            <p class="text-xs font-semibold text-sub">Upar "+ Naya Malik" se Tractor malik, Krishi Kendra ya Warehouse jodein.</p>
+            <p class="text-sm font-extrabold text-ink">Koi Malik / Dukan / Godown / Warehouse nahi mila</p>
+            <p class="text-xs font-semibold text-sub">Upar "+ Naya Malik" se Tractor malik, Krishi Kendra, Godown ya Warehouse jodein.</p>
           </div>
         `;
         return;
@@ -3238,7 +3328,7 @@
       openSheet(`Malik / Party Edit — ${pt.name}`, `
         <form onsubmit="submitEditParty(event, '${pt.id}')" class="space-y-3">
           <div>
-            <label class="block text-[11px] font-extrabold text-sub mb-1">Malik / Dukan / Warehouse ka Naam *</label>
+            <label class="block text-[11px] font-extrabold text-sub mb-1">Malik / Dukan / Godown / Warehouse ka Naam *</label>
             <input type="text" required id="ep-name" value="${escHtml(pt.name)}" class="w-full bg-canvas border border-line rounded-xl px-3 py-2.5 text-sm font-extrabold">
           </div>
           <div class="grid grid-cols-2 gap-2">
@@ -3255,7 +3345,7 @@
           </div>
           <div>
             <label class="block text-[11px] font-extrabold text-sub mb-1">Gaon / Note (Optional)</label>
-            <input type="text" id="ep-notes" value="${escHtml(pt.notes || '')}" placeholder="e.g. Mandi Road dukan" class="w-full bg-canvas border border-line rounded-xl px-3 py-2.5 text-xs font-bold">
+            <input type="text" id="ep-notes" value="${escHtml(pt.notes || '')}" placeholder="e.g. Mandi Road godown" class="w-full bg-canvas border border-line rounded-xl px-3 py-2.5 text-xs font-bold">
           </div>
           <button type="submit" class="w-full py-3 rounded-xl bg-[#0A3628] text-white text-sm font-extrabold shadow-cta">Badlav Save Karein</button>
 
@@ -3596,10 +3686,16 @@
       showToast(`${name} ki buwai darj ho gayi!`);
     }
 
+    function toggleEditCropLoc(stype) {
+      document.getElementById('ec-gh-box')?.classList.toggle('hidden', stype !== 'ghar');
+      document.getElementById('ec-gd-box')?.classList.toggle('hidden', stype !== 'godown');
+      document.getElementById('ec-wh-box')?.classList.toggle('hidden', stype !== 'warehouse');
+    }
+
     function openEditCropSheet(cropId) {
       const c = getCrop(cropId);
       if (!c) return;
-      const isWh = c.storageType === 'warehouse';
+      const stype = c.storageType || 'ghar';
       const wh = c.wh || {};
       const delKey = 'crop-del-' + c.id;
 
@@ -3645,9 +3741,10 @@
               <div class="grid grid-cols-2 gap-2">
                 <div>
                   <label class="block text-[10.5px] font-extrabold text-sub mb-1">Rakhne ki Location</label>
-                  <select id="ec-stype" onchange="document.getElementById('ec-wh-box').classList.toggle('hidden', this.value!=='warehouse'); document.getElementById('ec-gh-box').classList.toggle('hidden', this.value==='warehouse');" class="w-full bg-white border border-line rounded-xl px-2.5 py-2 text-xs font-extrabold">
-                    <option value="ghar" ${!isWh ? 'selected' : ''}>Ghar (Andaza / Khula)</option>
-                    <option value="warehouse" ${isWh ? 'selected' : ''}>Warehouse (Kiraya)</option>
+                  <select id="ec-stype" onchange="toggleEditCropLoc(this.value)" class="w-full bg-white border border-line rounded-xl px-2 py-2 text-xs font-extrabold">
+                    <option value="ghar" ${stype === 'ghar' ? 'selected' : ''}>Apna Ghar (Free)</option>
+                    <option value="godown" ${stype === 'godown' ? 'selected' : ''}>Kiraye ka Godown (Flat ₹/Mah)</option>
+                    <option value="warehouse" ${stype === 'warehouse' ? 'selected' : ''}>Warehouse (Bori/Qtl Rate)</option>
                   </select>
                 </div>
                 <div>
@@ -3656,11 +3753,11 @@
                 </div>
               </div>
 
-              <div id="ec-gh-box" class="${isWh ? 'hidden' : ''} space-y-2">
+              <div id="ec-gh-box" class="${stype === 'ghar' ? '' : 'hidden'} space-y-2">
                 <div class="grid grid-cols-2 gap-2">
                   <div>
                     <label class="block text-[10px] font-bold text-sub mb-1">Ghar Jagah Naam</label>
-                    <input type="text" id="ec-slabel" value="${escHtml(c.storageLabel || 'Ghar Godown')}" class="w-full bg-white border border-line rounded-xl px-2.5 py-2 text-xs font-bold">
+                    <input type="text" id="ec-slabel" value="${escHtml(c.storageLabel || 'Apna Ghar')}" class="w-full bg-white border border-line rounded-xl px-2.5 py-2 text-xs font-bold">
                   </div>
                   <div>
                     <label class="block text-[10px] font-bold text-sub mb-1">Wajan / Andaza (Qtl)</label>
@@ -3673,7 +3770,38 @@
                 </label>
               </div>
 
-              <div id="ec-wh-box" class="${isWh ? '' : 'hidden'} space-y-2">
+              <div id="ec-gd-box" class="${stype === 'godown' ? '' : 'hidden'} space-y-2">
+                <div class="grid grid-cols-2 gap-2">
+                  <input type="text" id="ec-gd-name" value="${escHtml(wh.name || '')}" placeholder="Godown Naam / Malik *" class="bg-white border border-line rounded-xl px-2.5 py-2 text-xs font-bold">
+                  <input type="text" id="ec-gd-block" value="${escHtml(wh.block || '')}" placeholder="Jagah / Pata (Optional)" class="bg-white border border-line rounded-xl px-2.5 py-2 text-xs font-bold">
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-[9.5px] font-bold text-mute mb-0.5">Flat Kiraya (₹ / Mahina) *</label>
+                    <input type="number" step="1" id="ec-gd-rate" value="${wh.monthlyRate || ''}" placeholder="e.g. 3000" class="w-full bg-white border border-purple-300 rounded-xl px-2.5 py-1.5 text-xs font-extrabold tabular">
+                  </div>
+                  <div>
+                    <label class="block text-[9.5px] font-bold text-mute mb-0.5">Rakhne ki Tarikh (In-Date)</label>
+                    <input type="date" id="ec-gd-in" value="${wh.inDate || c.harvestDate || TODAY}" class="w-full bg-white border border-line rounded-xl px-2.5 py-1.5 text-xs font-bold">
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-[9.5px] font-bold text-mute mb-0.5">Wajan / Andaza (Qtl)</label>
+                    <input type="number" step="0.01" id="ec-gd-qtl" value="${c.totalQty || ''}" placeholder="Khali chhod sakte hain" class="w-full bg-white border border-line rounded-xl px-2.5 py-1.5 text-xs font-extrabold tabular">
+                  </div>
+                  <div>
+                    <label class="block text-[9.5px] font-bold text-mute mb-0.5">Bori (Optional)</label>
+                    <input type="number" step="1" id="ec-gd-bags" value="${wh.bags || ''}" class="w-full bg-white border border-line rounded-xl px-2.5 py-1.5 text-xs font-extrabold tabular">
+                  </div>
+                </div>
+                <label class="flex items-center gap-2 text-xs font-bold text-ink">
+                  <input type="checkbox" id="ec-gd-unk" ${c.qtyUnknown ? 'checked' : ''} class="w-4 h-4 accent-purple-700">
+                  <span>Wajan Andaza / Khula hai (Bikri par asli pakka hoga)</span>
+                </label>
+              </div>
+
+              <div id="ec-wh-box" class="${stype === 'warehouse' ? '' : 'hidden'} space-y-2">
                 <div class="grid grid-cols-2 gap-2">
                   <input type="text" id="ec-wh-name" value="${escHtml(wh.name || '')}" placeholder="Warehouse Naam" class="bg-white border border-line rounded-xl px-2.5 py-2 text-xs font-bold">
                   <input type="text" id="ec-wh-block" value="${escHtml(wh.block || '')}" placeholder="Block / Stack No." class="bg-white border border-line rounded-xl px-2.5 py-2 text-xs font-bold">
@@ -3753,8 +3881,23 @@
             monthlyRate: parseFloat(document.getElementById('ec-wh-rate')?.value) || 0,
             rateBasis: document.getElementById('ec-wh-basis')?.value || 'qtl'
           };
+        } else if (stype === 'godown') {
+          const unk = !!document.getElementById('ec-gd-unk')?.checked;
+          const q = parseFloat(document.getElementById('ec-gd-qtl')?.value) || 0;
+          c.qtyUnknown = unk;
+          c.totalQty = q;
+          if (unk && q > 0) c.estimatedQty = q;
+          c.wh = {
+            name: (document.getElementById('ec-gd-name')?.value || '').trim() || 'Kiraye ka Godown',
+            block: (document.getElementById('ec-gd-block')?.value || '').trim(),
+            receiptNo: '',
+            inDate: document.getElementById('ec-gd-in')?.value || c.harvestDate,
+            bags: parseFloat(document.getElementById('ec-gd-bags')?.value) || 0,
+            monthlyRate: parseFloat(document.getElementById('ec-gd-rate')?.value) || 0,
+            rateBasis: 'flat'
+          };
         } else {
-          c.storageLabel = (document.getElementById('ec-slabel')?.value || '').trim() || 'Ghar Godown';
+          c.storageLabel = (document.getElementById('ec-slabel')?.value || '').trim() || 'Apna Ghar';
           c.qtyUnknown = !!document.getElementById('ec-unk')?.checked;
           const q = parseFloat(document.getElementById('ec-qty')?.value) || 0;
           c.totalQty = q;
@@ -3768,7 +3911,7 @@
       showToast(`${c.name} update ho gayi!`);
     }
 
-    // ==================== HARVEST SHEET (KHET -> STOCK: GHAR OR WAREHOUSE) ====================
+    // ==================== HARVEST SHEET (KHET -> STOCK: GHAR, GODOWN OR WAREHOUSE) ====================
     function openHarvestSheet(cropId) {
       const c = getCrop(cropId);
       if (!c) return;
@@ -3788,9 +3931,10 @@
           <div>
             <label class="block text-[11px] font-extrabold text-sub mb-1.5">Maal Kahan Rakh Rahe Hain? (Location)</label>
             <input type="hidden" id="hv-stype" value="ghar">
-            <div class="grid grid-cols-2 gap-2">
-              <button type="button" id="hv-btn-ghar" onclick="toggleHarvestLoc('ghar')" class="py-2.5 rounded-xl border-2 border-[#0A3628] bg-emerald-50 text-[#0A3628] text-xs font-extrabold">Ghar / Godown</button>
-              <button type="button" id="hv-btn-wh" onclick="toggleHarvestLoc('warehouse')" class="py-2.5 rounded-xl border-2 border-line bg-canvas text-sub text-xs font-extrabold">Warehouse (Kiraya)</button>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button type="button" id="hv-btn-ghar" onclick="toggleHarvestLoc('ghar')" class="py-2 rounded-xl border-2 border-[#0A3628] bg-emerald-50 text-[#0A3628] text-[11px] font-extrabold">Apna Ghar</button>
+              <button type="button" id="hv-btn-gd" onclick="toggleHarvestLoc('godown')" class="py-2 rounded-xl border-2 border-line bg-canvas text-sub text-[11px] font-extrabold">Kiraye Godown</button>
+              <button type="button" id="hv-btn-wh" onclick="toggleHarvestLoc('warehouse')" class="py-2 rounded-xl border-2 border-line bg-canvas text-sub text-[11px] font-extrabold">Warehouse</button>
             </div>
           </div>
 
@@ -3806,7 +3950,39 @@
               </div>
               <div>
                 <label class="block text-[10.5px] font-bold text-sub mb-1">Ghar Jagah Naam</label>
-                <input type="text" id="hv-glabel" value="Ghar Godown" placeholder="e.g. Kotha / Ghar" class="w-full bg-white border border-line rounded-xl px-3 py-2 text-xs font-bold">
+                <input type="text" id="hv-glabel" value="Apna Ghar" placeholder="e.g. Kotha / Ghar" class="w-full bg-white border border-line rounded-xl px-3 py-2 text-xs font-bold">
+              </div>
+            </div>
+          </div>
+
+          <div id="hv-gd-box" class="hidden rounded-2xl bg-purple-50/75 border border-purple-200 p-3 space-y-2.5">
+            <p class="text-[10.5px] font-extrabold text-purple-900">Fixed Mahina Kiraya — Kitna bhi maal rakhein, wajan kam-zyada hone se kiraya nahi badlega.</p>
+            <div class="grid grid-cols-2 gap-2">
+              <input type="text" id="hv-gd-name" placeholder="Godown Naam / Malik *" class="bg-white border border-line rounded-xl px-2.5 py-2 text-xs font-bold">
+              <input type="text" id="hv-gd-block" placeholder="Jagah / Pata (Optional)" class="bg-white border border-line rounded-xl px-2.5 py-2 text-xs font-bold">
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[9.5px] font-bold text-sub mb-0.5">Flat Kiraya (₹ / Mahina) *</label>
+                <input type="number" step="1" id="hv-gd-rate" placeholder="e.g. 3000" class="w-full bg-white border border-purple-300 rounded-xl px-2.5 py-2 text-xs font-extrabold tabular">
+              </div>
+              <div>
+                <label class="block text-[9.5px] font-bold text-sub mb-0.5">Rakhne ki Tarikh (In-Date)</label>
+                <input type="date" id="hv-gd-in" value="${TODAY}" class="w-full bg-white border border-line rounded-xl px-2.5 py-2 text-xs font-bold">
+              </div>
+            </div>
+            <label class="flex items-center gap-2 text-xs font-extrabold text-purple-950">
+              <input type="checkbox" id="hv-gd-unk" checked class="w-4 h-4 accent-purple-700">
+              <span>Wajan Abhi Pata Nahi (Khula / Andaza maal)</span>
+            </label>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[9.5px] font-bold text-sub mb-0.5">Andaza / Wajan (Qtl — Optional)</label>
+                <input type="number" step="0.01" id="hv-gd-qtl" placeholder="Khali chhod sakte hain" class="w-full bg-white border border-line rounded-xl px-2.5 py-2 text-xs font-extrabold tabular">
+              </div>
+              <div>
+                <label class="block text-[9.5px] font-bold text-sub mb-0.5">Bori (Optional)</label>
+                <input type="number" step="1" id="hv-gd-bags" placeholder="Optional" class="w-full bg-white border border-line rounded-xl px-2.5 py-2 text-xs font-extrabold tabular">
               </div>
             </div>
           </div>
@@ -3856,14 +4032,18 @@
 
     function toggleHarvestLoc(loc) {
       document.getElementById('hv-stype').value = loc;
-      document.getElementById('hv-ghar-box').classList.toggle('hidden', loc === 'warehouse');
+      document.getElementById('hv-ghar-box').classList.toggle('hidden', loc !== 'ghar');
+      document.getElementById('hv-gd-box').classList.toggle('hidden', loc !== 'godown');
       document.getElementById('hv-wh-box').classList.toggle('hidden', loc !== 'warehouse');
       document.getElementById('hv-btn-ghar').className = loc === 'ghar'
-        ? 'py-2.5 rounded-xl border-2 border-[#0A3628] bg-emerald-50 text-[#0A3628] text-xs font-extrabold'
-        : 'py-2.5 rounded-xl border-2 border-line bg-canvas text-sub text-xs font-extrabold';
+        ? 'py-2 rounded-xl border-2 border-[#0A3628] bg-emerald-50 text-[#0A3628] text-[11px] font-extrabold'
+        : 'py-2 rounded-xl border-2 border-line bg-canvas text-sub text-[11px] font-extrabold';
+      document.getElementById('hv-btn-gd').className = loc === 'godown'
+        ? 'py-2 rounded-xl border-2 border-purple-600 bg-purple-50 text-purple-900 text-[11px] font-extrabold'
+        : 'py-2 rounded-xl border-2 border-line bg-canvas text-sub text-[11px] font-extrabold';
       document.getElementById('hv-btn-wh').className = loc === 'warehouse'
-        ? 'py-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-900 text-xs font-extrabold'
-        : 'py-2.5 rounded-xl border-2 border-line bg-canvas text-sub text-xs font-extrabold';
+        ? 'py-2 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-900 text-[11px] font-extrabold'
+        : 'py-2 rounded-xl border-2 border-line bg-canvas text-sub text-[11px] font-extrabold';
     }
 
     function submitHarvestCrop(e, cropId) {
@@ -3898,6 +4078,28 @@
           monthlyRate: parseFloat(document.getElementById('hv-wh-rate').value) || 0,
           rateBasis: document.getElementById('hv-wh-basis').value || 'qtl'
         };
+      } else if (stype === 'godown') {
+        const gdName = (document.getElementById('hv-gd-name').value || '').trim();
+        const gdRate = parseFloat(document.getElementById('hv-gd-rate').value) || 0;
+        if (!gdName || gdRate <= 0) {
+          showToast('Godown ka naam aur Mahina Kiraya (₹) daalein');
+          c.status = 'growing';
+          return;
+        }
+        const unk = !!document.getElementById('hv-gd-unk').checked;
+        const qtl = parseFloat(document.getElementById('hv-gd-qtl').value) || 0;
+        c.qtyUnknown = unk;
+        c.totalQty = qtl;
+        c.estimatedQty = (unk && qtl > 0) ? qtl : null;
+        c.wh = {
+          name: gdName,
+          block: (document.getElementById('hv-gd-block').value || '').trim(),
+          receiptNo: '',
+          inDate: document.getElementById('hv-gd-in').value || hDate,
+          bags: parseFloat(document.getElementById('hv-gd-bags').value) || 0,
+          monthlyRate: gdRate,
+          rateBasis: 'flat'
+        };
       } else {
         const unk = !!document.getElementById('hv-unk').checked;
         const qtl = parseFloat(document.getElementById('hv-qty').value) || 0;
@@ -3909,7 +4111,7 @@
         c.qtyUnknown = unk;
         c.totalQty = qtl;
         c.estimatedQty = (unk && qtl > 0) ? qtl : null;
-        c.storageLabel = (document.getElementById('hv-glabel').value || '').trim() || 'Ghar Godown';
+        c.storageLabel = (document.getElementById('hv-glabel').value || '').trim() || 'Apna Ghar';
       }
 
       saveState();
@@ -3918,12 +4120,12 @@
       showToast(`${c.name} Stock Mein shift ho gayi!`);
     }
 
-    // ==================== ADD PURANA STOCK SHEET (APP SE PEHLE KA MAAL) ====================
+    // ==================== ADD PURANA STOCK SHEET (GHAR, GODOWN OR WAREHOUSE) ====================
     function openOldStockSheet() {
       openSheet('+ Purana Stock Jodein (App se Pehle)', `
         <form onsubmit="submitOldStock(event)" class="space-y-3.5">
           <div class="rounded-xl bg-amber-50 border border-amber-200 p-2.5 text-[11px] font-bold text-amber-950">
-            Pichhli fasal (jaise Soyabean, Kapas) ya 2 saal purana Warehouse ka Dollar Chana yahan add karein — Khet card se koi mixing nahi hogi.
+            Pichhli fasal (Apna Ghar, Kiraye ka Godown, ya Warehouse ka maal) yahan add karein — Khet card se koi mixing nahi hogi.
           </div>
 
           <div class="grid grid-cols-2 gap-2">
@@ -3940,9 +4142,10 @@
           <div>
             <label class="block text-[11px] font-extrabold text-sub mb-1.5">Maal Kahan Rakha Hai? (Location)</label>
             <input type="hidden" id="os-stype" value="ghar">
-            <div class="grid grid-cols-2 gap-2">
-              <button type="button" id="os-btn-ghar" onclick="toggleOldStockLoc('ghar')" class="py-2.5 rounded-xl border-2 border-[#0A3628] bg-emerald-50 text-[#0A3628] text-xs font-extrabold">Ghar (Andaza / Khula)</button>
-              <button type="button" id="os-btn-wh" onclick="toggleOldStockLoc('warehouse')" class="py-2.5 rounded-xl border-2 border-line bg-canvas text-sub text-xs font-extrabold">Warehouse (Kiraya)</button>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button type="button" id="os-btn-ghar" onclick="toggleOldStockLoc('ghar')" class="py-2 rounded-xl border-2 border-[#0A3628] bg-emerald-50 text-[#0A3628] text-[11px] font-extrabold">Apna Ghar</button>
+              <button type="button" id="os-btn-gd" onclick="toggleOldStockLoc('godown')" class="py-2 rounded-xl border-2 border-line bg-canvas text-sub text-[11px] font-extrabold">Kiraye Godown</button>
+              <button type="button" id="os-btn-wh" onclick="toggleOldStockLoc('warehouse')" class="py-2 rounded-xl border-2 border-line bg-canvas text-sub text-[11px] font-extrabold">Warehouse</button>
             </div>
           </div>
 
@@ -3958,8 +4161,50 @@
               </div>
               <div>
                 <label class="block text-[10.5px] font-bold text-sub mb-1">Ghar Jagah Naam</label>
-                <input type="text" id="os-glabel" value="Ghar Godown" placeholder="e.g. Ghar / Kotha" class="w-full bg-white border border-line rounded-xl px-3 py-2 text-xs font-bold">
+                <input type="text" id="os-glabel" value="Apna Ghar" placeholder="e.g. Ghar / Kotha" class="w-full bg-white border border-line rounded-xl px-3 py-2 text-xs font-bold">
               </div>
+            </div>
+          </div>
+
+          <div id="os-gd-box" class="hidden rounded-2xl bg-purple-50/75 border border-purple-200 p-3 space-y-2.5">
+            <p class="text-[10.5px] font-extrabold text-purple-900">Fixed Mahina Kiraya — Kitna bhi maal rakhein, fixed monthly rent chalega.</p>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] font-bold text-sub mb-0.5">Godown Naam / Malik *</label>
+                <input type="text" id="os-gd-name" placeholder="e.g. Verma ji Godown" class="w-full bg-white border border-line rounded-xl px-2.5 py-2 text-xs font-bold">
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-sub mb-0.5">Jagah / Pata (Optional)</label>
+                <input type="text" id="os-gd-block" placeholder="e.g. Mandi Gate ke paas" class="w-full bg-white border border-line rounded-xl px-2.5 py-2 text-xs font-bold">
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] font-bold text-sub mb-0.5">Flat Kiraya (₹ / Mahina) *</label>
+                <input type="number" step="1" id="os-gd-rate" placeholder="e.g. 3000" class="w-full bg-white border border-purple-300 rounded-xl px-2.5 py-2 text-xs font-extrabold tabular">
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-sub mb-0.5">Rakhne ki Tarikh (In-Date) *</label>
+                <input type="date" id="os-gd-in" value="${TODAY}" class="w-full bg-white border border-line rounded-xl px-2.5 py-2 text-xs font-bold">
+              </div>
+            </div>
+            <label class="flex items-center gap-2 text-xs font-extrabold text-purple-950">
+              <input type="checkbox" id="os-gd-unk" checked class="w-4 h-4 accent-purple-700">
+              <span>Wajan Abhi Pata Nahi (Khula / Andaza maal)</span>
+            </label>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[9.5px] font-bold text-sub mb-0.5">Andaza / Wajan (Qtl — Optional)</label>
+                <input type="number" step="0.01" id="os-gd-qtl" placeholder="Khali chhod sakte hain" class="w-full bg-white border border-line rounded-xl px-2.5 py-2 text-xs font-extrabold tabular">
+              </div>
+              <div>
+                <label class="block text-[9.5px] font-bold text-sub mb-0.5">Bori (Optional)</label>
+                <input type="number" step="1" id="os-gd-bags" placeholder="Optional" class="w-full bg-white border border-line rounded-xl px-2.5 py-2 text-xs font-extrabold tabular">
+              </div>
+            </div>
+            <div>
+              <label class="block text-[9.5px] font-bold text-sub mb-0.5">Pichhla Kiraya Jo Jama Kar Chuke (₹ Optional)</label>
+              <input type="number" step="1" id="os-gd-paid" placeholder="e.g. 6000 (agar 2 mahine ka de diya ho)" class="w-full bg-white border border-line rounded-xl px-2.5 py-2 text-xs font-bold tabular">
             </div>
           </div>
 
@@ -4029,14 +4274,18 @@
 
     function toggleOldStockLoc(loc) {
       document.getElementById('os-stype').value = loc;
-      document.getElementById('os-ghar-box').classList.toggle('hidden', loc === 'warehouse');
+      document.getElementById('os-ghar-box').classList.toggle('hidden', loc !== 'ghar');
+      document.getElementById('os-gd-box').classList.toggle('hidden', loc !== 'godown');
       document.getElementById('os-wh-box').classList.toggle('hidden', loc !== 'warehouse');
       document.getElementById('os-btn-ghar').className = loc === 'ghar'
-        ? 'py-2.5 rounded-xl border-2 border-[#0A3628] bg-emerald-50 text-[#0A3628] text-xs font-extrabold'
-        : 'py-2.5 rounded-xl border-2 border-line bg-canvas text-sub text-xs font-extrabold';
+        ? 'py-2 rounded-xl border-2 border-[#0A3628] bg-emerald-50 text-[#0A3628] text-[11px] font-extrabold'
+        : 'py-2 rounded-xl border-2 border-line bg-canvas text-sub text-[11px] font-extrabold';
+      document.getElementById('os-btn-gd').className = loc === 'godown'
+        ? 'py-2 rounded-xl border-2 border-purple-600 bg-purple-50 text-purple-900 text-[11px] font-extrabold'
+        : 'py-2 rounded-xl border-2 border-line bg-canvas text-sub text-[11px] font-extrabold';
       document.getElementById('os-btn-wh').className = loc === 'warehouse'
-        ? 'py-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-900 text-xs font-extrabold'
-        : 'py-2.5 rounded-xl border-2 border-line bg-canvas text-sub text-xs font-extrabold';
+        ? 'py-2 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-900 text-[11px] font-extrabold'
+        : 'py-2 rounded-xl border-2 border-line bg-canvas text-sub text-[11px] font-extrabold';
     }
 
     function submitOldStock(e) {
@@ -4086,13 +4335,37 @@
           rateBasis: document.getElementById('os-wh-basis').value || 'qtl'
         };
         prevPaidRent = parseFloat(document.getElementById('os-wh-paid').value) || 0;
+      } else if (stype === 'godown') {
+        const gdName = (document.getElementById('os-gd-name').value || '').trim();
+        const gdRate = parseFloat(document.getElementById('os-gd-rate').value) || 0;
+        if (!gdName || gdRate <= 0) {
+          showToast('Godown ka naam aur Flat Mahina Kiraya (₹) daalein');
+          return;
+        }
+        const inDate = document.getElementById('os-gd-in').value || TODAY;
+        const unk = !!document.getElementById('os-gd-unk').checked;
+        const qtl = parseFloat(document.getElementById('os-gd-qtl').value) || 0;
+        newCrop.harvestDate = inDate;
+        newCrop.qtyUnknown = unk;
+        newCrop.totalQty = qtl;
+        newCrop.estimatedQty = (unk && qtl > 0) ? qtl : null;
+        newCrop.wh = {
+          name: gdName,
+          block: (document.getElementById('os-gd-block').value || '').trim(),
+          receiptNo: '',
+          inDate,
+          bags: parseFloat(document.getElementById('os-gd-bags').value) || 0,
+          monthlyRate: gdRate,
+          rateBasis: 'flat'
+        };
+        prevPaidRent = parseFloat(document.getElementById('os-gd-paid').value) || 0;
       } else {
         const unk = !!document.getElementById('os-unk').checked;
         const qtl = parseFloat(document.getElementById('os-gqty').value) || 0;
         newCrop.qtyUnknown = unk;
         newCrop.totalQty = qtl;
         newCrop.estimatedQty = (unk && qtl > 0) ? qtl : null;
-        newCrop.storageLabel = (document.getElementById('os-glabel').value || '').trim() || 'Ghar Godown';
+        newCrop.storageLabel = (document.getElementById('os-glabel').value || '').trim() || 'Apna Ghar';
       }
 
       state.crops.push(newCrop);
@@ -4111,7 +4384,7 @@
           partyId: '',
           date: TODAY,
           billNo: newCrop.wh ? newCrop.wh.receiptNo : '',
-          note: 'Purana jama Warehouse kiraya',
+          note: stype === 'godown' ? 'Purana jama Godown kiraya' : 'Purana jama Warehouse kiraya',
           isWarehouseRent: true
         });
       }
@@ -4124,24 +4397,29 @@
       showToast(`${name} Purana Stock mein save ho gaya!`);
     }
 
-    // ==================== GHAR -> WAREHOUSE SHIFT SHEET ====================
+    // ==================== GHAR -> KIRAYE KA GODOWN / WAREHOUSE SHIFT SHEET ====================
     function openWarehouseShiftSheet(cropId) {
       const c = getCrop(cropId);
       if (!c) return;
       const rem = Math.max(0, +((c.totalQty || 0) - (c.soldQty || 0)).toFixed(2));
 
-      openSheet(`Warehouse Shift — ${c.name}`, `
+      openSheet(`Godown / Warehouse Shift — ${c.name}`, `
         <form onsubmit="submitWarehouseShift(event, '${c.id}')" class="space-y-3">
-          <div class="rounded-xl bg-indigo-50 border border-indigo-200 p-2.5 text-[11px] font-bold text-indigo-950">
-            Ghar se kuch ya poora maal Warehouse bhejne par uska alag <strong>Warehouse Lot</strong> (Bori, Block & Kiraya Meter ke saath) ban jayega.
+          <div>
+            <label class="block text-[11px] font-extrabold text-sub mb-1">Kahan Shift Karna Hai?</label>
+            <input type="hidden" id="ws-target" value="godown">
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" id="ws-btn-gd" onclick="toggleShiftTarget('godown')" class="py-2 rounded-xl border-2 border-purple-600 bg-purple-50 text-purple-900 text-xs font-extrabold">Kiraye ka Godown (Flat ₹)</button>
+              <button type="button" id="ws-btn-wh" onclick="toggleShiftTarget('warehouse')" class="py-2 rounded-xl border-2 border-line bg-canvas text-sub text-xs font-extrabold">Warehouse (Bori/Qtl Rate)</button>
+            </div>
           </div>
 
           <div class="grid grid-cols-2 gap-2">
             <div>
               <label class="block text-[10.5px] font-extrabold text-sub mb-1">Shift Prakar</label>
               <select id="ws-mode" class="w-full bg-canvas border border-line rounded-xl px-2.5 py-2 text-xs font-extrabold">
-                <option value="partial">Aadha / Kuch Maal Shift (Naya WH Lot)</option>
-                <option value="full">Poora Ghar Stock Warehouse Shift</option>
+                <option value="full">Poora Ghar Stock Shift Karein</option>
+                <option value="partial">Aadha / Kuch Maal Shift (Naya Lot)</option>
               </select>
             </div>
             <div>
@@ -4151,13 +4429,13 @@
           </div>
 
           <div class="grid grid-cols-2 gap-2">
-            <input type="text" required id="ws-name" placeholder="Warehouse Naam *" class="bg-canvas border border-line rounded-xl px-3 py-2 text-xs font-extrabold">
-            <input type="text" id="ws-block" placeholder="Block / Stack No." class="bg-canvas border border-line rounded-xl px-3 py-2 text-xs font-bold">
+            <input type="text" required id="ws-name" placeholder="Godown / Warehouse Naam *" class="bg-canvas border border-line rounded-xl px-3 py-2 text-xs font-extrabold">
+            <input type="text" id="ws-block" placeholder="Jagah / Block No." class="bg-canvas border border-line rounded-xl px-3 py-2 text-xs font-bold">
           </div>
 
           <div class="grid grid-cols-3 gap-1.5">
             <div>
-              <label class="block text-[9.5px] font-bold text-sub mb-0.5">Bori</label>
+              <label class="block text-[9.5px] font-bold text-sub mb-0.5">Bori (Opt.)</label>
               <input type="number" step="1" id="ws-bags" placeholder="40" class="w-full bg-canvas border border-line rounded-xl px-2 py-2 text-xs font-extrabold tabular">
             </div>
             <div>
@@ -4165,12 +4443,17 @@
               <input type="number" step="1" id="ws-kg" value="${rem > 0 ? Math.round(rem * 100) : ''}" oninput="const q=document.getElementById('ws-qtl'); if(q) q.value=this.value?+(this.value/100).toFixed(2):'';" class="w-full bg-canvas border border-line rounded-xl px-2 py-2 text-xs font-extrabold tabular">
             </div>
             <div>
-              <label class="block text-[9.5px] font-bold text-sub mb-0.5">Quintal *</label>
-              <input type="number" step="0.01" required id="ws-qtl" value="${rem > 0 ? rem : ''}" oninput="const k=document.getElementById('ws-kg'); if(k) k.value=this.value?Math.round(this.value*100):'';" class="w-full bg-canvas border border-line rounded-xl px-2 py-2 text-xs font-extrabold tabular">
+              <label id="ws-qtl-lbl" class="block text-[9.5px] font-bold text-sub mb-0.5">Quintal (Opt.)</label>
+              <input type="number" step="0.01" id="ws-qtl" value="${rem > 0 ? rem : ''}" oninput="const k=document.getElementById('ws-kg'); if(k) k.value=this.value?Math.round(this.value*100):'';" class="w-full bg-canvas border border-line rounded-xl px-2 py-2 text-xs font-extrabold tabular">
             </div>
           </div>
 
-          <div class="grid grid-cols-3 gap-1.5">
+          <div id="ws-gd-rate-row">
+            <label class="block text-[10.5px] font-extrabold text-purple-900 mb-1">Flat Kiraya (₹ / Mahina — Kitna bhi Maal) *</label>
+            <input type="number" step="1" id="ws-gd-rate" placeholder="e.g. 3000" class="w-full bg-purple-50/70 border border-purple-300 rounded-xl px-3 py-2 text-xs font-extrabold tabular">
+          </div>
+
+          <div id="ws-wh-rate-row" class="hidden grid grid-cols-3 gap-1.5">
             <div>
               <label class="block text-[9.5px] font-bold text-sub mb-0.5">Bill / Receipt</label>
               <input type="text" id="ws-rec" placeholder="WH-101" class="w-full bg-canvas border border-line rounded-xl px-2 py-2 text-xs font-bold">
@@ -4188,37 +4471,72 @@
             </div>
           </div>
 
-          <button type="submit" class="w-full py-3 rounded-xl bg-indigo-700 text-white text-sm font-extrabold shadow-sm">Warehouse Shift Save Karein</button>
+          <button type="submit" class="w-full py-3 rounded-xl bg-purple-700 text-white text-sm font-extrabold shadow-sm">Shift Save Karein</button>
         </form>
       `);
+    }
+
+    function toggleShiftTarget(t) {
+      document.getElementById('ws-target').value = t;
+      document.getElementById('ws-gd-rate-row').classList.toggle('hidden', t !== 'godown');
+      document.getElementById('ws-wh-rate-row').classList.toggle('hidden', t !== 'warehouse');
+      document.getElementById('ws-qtl-lbl').textContent = t === 'warehouse' ? 'Quintal *' : 'Quintal (Opt.)';
+      document.getElementById('ws-btn-gd').className = t === 'godown'
+        ? 'py-2 rounded-xl border-2 border-purple-600 bg-purple-50 text-purple-900 text-xs font-extrabold'
+        : 'py-2 rounded-xl border-2 border-line bg-canvas text-sub text-xs font-extrabold';
+      document.getElementById('ws-btn-wh').className = t === 'warehouse'
+        ? 'py-2 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-900 text-xs font-extrabold'
+        : 'py-2 rounded-xl border-2 border-line bg-canvas text-sub text-xs font-extrabold';
     }
 
     function submitWarehouseShift(e, cropId) {
       e.preventDefault();
       const c = getCrop(cropId);
       if (!c) return;
-      const mode = document.getElementById('ws-mode').value || 'partial';
+      const target = document.getElementById('ws-target').value || 'godown';
+      const mode = document.getElementById('ws-mode').value || 'full';
       const whName = (document.getElementById('ws-name').value || '').trim();
       const qtl = parseFloat(document.getElementById('ws-qtl').value) || 0;
-      if (!whName || qtl <= 0) return;
+      const inDate = document.getElementById('ws-in').value || TODAY;
+      if (!whName) return;
 
-      const whObj = {
-        name: whName,
-        block: (document.getElementById('ws-block').value || '').trim(),
-        receiptNo: (document.getElementById('ws-rec').value || '').trim(),
-        inDate: document.getElementById('ws-in').value || TODAY,
-        bags: parseFloat(document.getElementById('ws-bags').value) || 0,
-        monthlyRate: parseFloat(document.getElementById('ws-rate').value) || 0,
-        rateBasis: document.getElementById('ws-basis').value || 'qtl'
-      };
+      let whObj;
+      if (target === 'godown') {
+        const gdRate = parseFloat(document.getElementById('ws-gd-rate').value) || 0;
+        if (gdRate <= 0) { showToast('Flat Mahina Kiraya (₹) daalein'); return; }
+        whObj = {
+          name: whName,
+          block: (document.getElementById('ws-block').value || '').trim(),
+          receiptNo: '',
+          inDate,
+          bags: parseFloat(document.getElementById('ws-bags').value) || 0,
+          monthlyRate: gdRate,
+          rateBasis: 'flat'
+        };
+      } else {
+        if (qtl <= 0) { showToast('Warehouse ke liye Quintal wajan daalein'); return; }
+        whObj = {
+          name: whName,
+          block: (document.getElementById('ws-block').value || '').trim(),
+          receiptNo: (document.getElementById('ws-rec').value || '').trim(),
+          inDate,
+          bags: parseFloat(document.getElementById('ws-bags').value) || 0,
+          monthlyRate: parseFloat(document.getElementById('ws-rate').value) || 0,
+          rateBasis: document.getElementById('ws-basis').value || 'qtl'
+        };
+      }
 
       if (mode === 'full') {
-        c.storageType = 'warehouse';
-        c.qtyUnknown = false;
-        c.totalQty = +(qtl + (c.soldQty || 0)).toFixed(2);
+        c.storageType = target;
+        if (target === 'warehouse') {
+          c.qtyUnknown = false;
+          c.totalQty = +(qtl + (c.soldQty || 0)).toFixed(2);
+        } else if (qtl > 0) {
+          c.totalQty = +(qtl + (c.soldQty || 0)).toFixed(2);
+        }
         c.wh = whObj;
       } else {
-        if (c.totalQty > 0) {
+        if (c.totalQty > 0 && qtl > 0) {
           c.totalQty = Math.max(c.soldQty || 0, +(c.totalQty - qtl).toFixed(2));
         }
         state.crops.push({
@@ -4229,11 +4547,11 @@
           season: c.season,
           area: 0,
           sowingDate: c.sowingDate,
-          harvestDate: whObj.inDate,
+          harvestDate: inDate,
           openingCost: 0,
           status: 'stock',
-          storageType: 'warehouse',
-          qtyUnknown: false,
+          storageType: target,
+          qtyUnknown: target === 'godown' && qtl <= 0,
           totalQty: qtl,
           soldQty: 0,
           wh: whObj,
@@ -4244,40 +4562,46 @@
       saveState();
       closeSheet();
       renderAll();
-      showToast(`${qtl} Qtl ${whName} mein shift ho gaya!`);
+      showToast(`${whName} mein shift ho gaya!`);
     }
 
-    // ==================== MANDI BIKRI SHEET (WITH GHAR SE / WAREHOUSE SE LOCATION) ====================
+    // ==================== MANDI BIKRI SHEET (GHAR SE / GODOWN SE / WAREHOUSE SE) ====================
     function openSaleSheet(cropId) {
       const c = getCrop(cropId);
       if (!c) return;
-      const isWh = c.storageType === 'warehouse' && c.wh;
+      const stype = c.storageType || 'ghar';
+      const isWh = stype === 'warehouse' && c.wh;
+      const isGd = stype === 'godown' && c.wh;
       const remQty = Math.max(0, +((c.totalQty || 0) - (c.soldQty || 0)).toFixed(2));
-      const remBags = isWh ? cropRemainingBags(c) : 0;
+      const remBags = (isWh || isGd) ? cropRemainingBags(c) : 0;
       const defLocLabel = cropLocationLabel(c);
 
       openSheet(`Mandi Bikri — ${c.name}`, `
         <form onsubmit="submitSale(event, '${c.id}')" class="space-y-3">
           <div class="rounded-2xl bg-canvas/75 border border-line p-3 space-y-2">
             <label class="block text-[11px] font-extrabold text-ink">Maal Kis Location se Nikala? *</label>
-            <input type="hidden" id="sl-loctype" value="${isWh ? 'warehouse' : 'ghar'}">
-            <div class="grid grid-cols-2 gap-2">
-              <button type="button" id="sl-btn-ghar" onclick="toggleSaleLocation('ghar', '${escHtml(c.storageLabel || 'Ghar Godown').replace(/'/g, '')}')"
-                class="py-2 rounded-xl border-2 text-xs font-extrabold ${!isWh ? 'border-teal-600 bg-teal-50 text-teal-900' : 'border-line bg-white text-sub'}">
+            <input type="hidden" id="sl-loctype" value="${stype}">
+            <div class="grid grid-cols-3 gap-1.5">
+              <button type="button" id="sl-btn-ghar" onclick="toggleSaleLocation('ghar', '${escHtml(c.storageLabel || 'Apna Ghar').replace(/'/g, '')}')"
+                class="py-2 rounded-xl border-2 text-[11px] font-extrabold ${stype === 'ghar' ? 'border-teal-600 bg-teal-50 text-teal-900' : 'border-line bg-white text-sub'}">
                 Ghar se
               </button>
+              <button type="button" id="sl-btn-gd" onclick="toggleSaleLocation('godown', '${escHtml(isGd ? defLocLabel : 'Kiraye Godown').replace(/'/g, '')}')"
+                class="py-2 rounded-xl border-2 text-[11px] font-extrabold ${stype === 'godown' ? 'border-purple-600 bg-purple-50 text-purple-900' : 'border-line bg-white text-sub'}">
+                Godown se
+              </button>
               <button type="button" id="sl-btn-wh" onclick="toggleSaleLocation('warehouse', '${escHtml(isWh ? defLocLabel : 'Warehouse').replace(/'/g, '')}')"
-                class="py-2 rounded-xl border-2 text-xs font-extrabold ${isWh ? 'border-indigo-600 bg-indigo-50 text-indigo-900' : 'border-line bg-white text-sub'}">
+                class="py-2 rounded-xl border-2 text-[11px] font-extrabold ${stype === 'warehouse' ? 'border-indigo-600 bg-indigo-50 text-indigo-900' : 'border-line bg-white text-sub'}">
                 Warehouse se
               </button>
             </div>
-            <input type="text" id="sl-loclabel" value="${escHtml(defLocLabel)}" placeholder="Location detail (e.g. Ghar Godown ya Block-B)" class="w-full bg-white border border-line rounded-xl px-3 py-2 text-xs font-bold">
+            <input type="text" id="sl-loclabel" value="${escHtml(defLocLabel)}" placeholder="Location detail (e.g. Apna Ghar / Godown / Block-B)" class="w-full bg-white border border-line rounded-xl px-3 py-2 text-xs font-bold">
           </div>
 
-          <div id="sl-bags-wrap" class="${isWh ? '' : 'hidden'} bg-indigo-50/70 border border-indigo-200 rounded-xl p-2.5 flex items-center justify-between gap-2">
+          <div id="sl-bags-wrap" class="${isWh || isGd ? '' : 'hidden'} bg-indigo-50/70 border border-indigo-200 rounded-xl p-2.5 flex items-center justify-between gap-2">
             <div class="min-w-0">
-              <p class="text-[11px] font-extrabold text-indigo-950">Warehouse se Kitni Bori Nikali?</p>
-              <p class="text-[10px] font-bold text-indigo-800">Baki: ${remBags} Bori (${remQty} Qtl)</p>
+              <p class="text-[11px] font-extrabold text-indigo-950">Kitni Bori Nikali? (Optional)</p>
+              <p class="text-[10px] font-bold text-indigo-800">${remBags > 0 ? `Baki: ${remBags} Bori` : 'Bori ginti likhein'}</p>
             </div>
             <input type="number" step="1" id="sl-bags" value="${remBags > 0 ? remBags : ''}" placeholder="Bori" class="w-24 bg-white border border-indigo-300 rounded-xl px-2.5 py-2 text-xs font-extrabold tabular">
           </div>
@@ -4309,10 +4633,10 @@
             </div>
           </div>
 
-          ${isWh ? `
-            <label class="flex items-center gap-2 text-xs font-extrabold text-indigo-950 bg-indigo-50 border border-indigo-200 rounded-xl px-3 py-2">
-              <input type="checkbox" id="sl-open-rent" checked class="w-4 h-4 accent-indigo-700">
-              <span>Bikri save hote hi Nikasi ka Warehouse Kiraya kholein</span>
+          ${isWh || isGd ? `
+            <label class="flex items-center gap-2 text-xs font-extrabold ${isGd ? 'text-purple-950 bg-purple-50 border-purple-200' : 'text-indigo-950 bg-indigo-50 border-indigo-200'} border rounded-xl px-3 py-2">
+              <input type="checkbox" id="sl-open-rent" ${isWh ? 'checked' : ''} class="w-4 h-4 accent-indigo-700">
+              <span>Bikri save hote hi ${isGd ? 'Godown Kiraya jama kholein' : 'Nikasi ka Warehouse Kiraya kholein'}</span>
             </label>
           ` : ''}
 
@@ -4324,13 +4648,16 @@
     function toggleSaleLocation(locType, suggestedLabel) {
       document.getElementById('sl-loctype').value = locType;
       document.getElementById('sl-loclabel').value = suggestedLabel;
-      document.getElementById('sl-bags-wrap').classList.toggle('hidden', locType !== 'warehouse');
+      document.getElementById('sl-bags-wrap').classList.toggle('hidden', locType === 'ghar');
       document.getElementById('sl-btn-ghar').className = locType === 'ghar'
-        ? 'py-2 rounded-xl border-2 border-teal-600 bg-teal-50 text-teal-900 text-xs font-extrabold'
-        : 'py-2 rounded-xl border-2 border-line bg-white text-sub text-xs font-extrabold';
+        ? 'py-2 rounded-xl border-2 border-teal-600 bg-teal-50 text-teal-900 text-[11px] font-extrabold'
+        : 'py-2 rounded-xl border-2 border-line bg-white text-sub text-[11px] font-extrabold';
+      document.getElementById('sl-btn-gd').className = locType === 'godown'
+        ? 'py-2 rounded-xl border-2 border-purple-600 bg-purple-50 text-purple-900 text-[11px] font-extrabold'
+        : 'py-2 rounded-xl border-2 border-line bg-white text-sub text-[11px] font-extrabold';
       document.getElementById('sl-btn-wh').className = locType === 'warehouse'
-        ? 'py-2 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-900 text-xs font-extrabold'
-        : 'py-2 rounded-xl border-2 border-line bg-white text-sub text-xs font-extrabold';
+        ? 'py-2 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-900 text-[11px] font-extrabold'
+        : 'py-2 rounded-xl border-2 border-line bg-white text-sub text-[11px] font-extrabold';
     }
 
     function updateSalePreview() {
@@ -4350,7 +4677,7 @@
 
       const locationType = document.getElementById('sl-loctype').value || 'ghar';
       const locationLabel = (document.getElementById('sl-loclabel').value || '').trim();
-      const bags = locationType === 'warehouse' ? (parseFloat(document.getElementById('sl-bags')?.value) || 0) : 0;
+      const bags = locationType !== 'ghar' ? (parseFloat(document.getElementById('sl-bags')?.value) || 0) : 0;
       const date = document.getElementById('sl-date').value || TODAY;
       const billNo = (document.getElementById('sl-bill').value || '').trim();
       const openRentNext = !!document.getElementById('sl-open-rent')?.checked;
@@ -4375,9 +4702,9 @@
       saveState();
       closeSheet();
       renderAll();
-      showToast(`${qty} Qtl (${locationType === 'warehouse' ? 'Warehouse se' : 'Ghar se'}) bikri save!`);
+      showToast(`${qty} Qtl (${saleLocBadgeText(locationType)}) bikri save!`);
 
-      if (openRentNext && c.storageType === 'warehouse') {
+      if (openRentNext && (c.storageType === 'warehouse' || c.storageType === 'godown')) {
         setTimeout(() => openWarehouseRentSheet(c.id, qty, bags), 250);
       }
     }
@@ -4387,29 +4714,33 @@
       if (!c || !c.sales) return;
       const s = c.sales.find(x => x.id === saleId);
       if (!s) return;
-      const isWhSale = s.locationType === 'warehouse';
+      const locType = s.locationType || 'ghar';
       const delKey = 'ed-sl-' + s.id;
 
       openSheet(`Mandi Bikri Edit — ${c.name}`, `
         <form onsubmit="submitEditSale(event, '${c.id}', '${s.id}')" class="space-y-3">
           <div class="rounded-2xl bg-canvas/75 border border-line p-3 space-y-2">
             <label class="block text-[11px] font-extrabold text-ink">Maal Kis Location se Nikala? *</label>
-            <input type="hidden" id="esl-loctype" value="${isWhSale ? 'warehouse' : 'ghar'}">
-            <div class="grid grid-cols-2 gap-2">
+            <input type="hidden" id="esl-loctype" value="${locType}">
+            <div class="grid grid-cols-3 gap-1.5">
               <button type="button" id="esl-btn-ghar" onclick="toggleEditSaleLocation('ghar')"
-                class="py-2 rounded-xl border-2 text-xs font-extrabold ${!isWhSale ? 'border-teal-600 bg-teal-50 text-teal-900' : 'border-line bg-white text-sub'}">
+                class="py-2 rounded-xl border-2 text-[11px] font-extrabold ${locType === 'ghar' ? 'border-teal-600 bg-teal-50 text-teal-900' : 'border-line bg-white text-sub'}">
                 Ghar se
               </button>
+              <button type="button" id="esl-btn-gd" onclick="toggleEditSaleLocation('godown')"
+                class="py-2 rounded-xl border-2 text-[11px] font-extrabold ${locType === 'godown' ? 'border-purple-600 bg-purple-50 text-purple-900' : 'border-line bg-white text-sub'}">
+                Godown se
+              </button>
               <button type="button" id="esl-btn-wh" onclick="toggleEditSaleLocation('warehouse')"
-                class="py-2 rounded-xl border-2 text-xs font-extrabold ${isWhSale ? 'border-indigo-600 bg-indigo-50 text-indigo-900' : 'border-line bg-white text-sub'}">
+                class="py-2 rounded-xl border-2 text-[11px] font-extrabold ${locType === 'warehouse' ? 'border-indigo-600 bg-indigo-50 text-indigo-900' : 'border-line bg-white text-sub'}">
                 Warehouse se
               </button>
             </div>
             <input type="text" id="esl-loclabel" value="${escHtml(s.locationLabel || '')}" placeholder="Location detail" class="w-full bg-white border border-line rounded-xl px-3 py-2 text-xs font-bold">
           </div>
 
-          <div id="esl-bags-wrap" class="${isWhSale ? '' : 'hidden'} bg-indigo-50/70 border border-indigo-200 rounded-xl p-2.5 flex items-center justify-between gap-2">
-            <p class="text-[11px] font-extrabold text-indigo-950">Warehouse Bori Nikali</p>
+          <div id="esl-bags-wrap" class="${locType !== 'ghar' ? '' : 'hidden'} bg-indigo-50/70 border border-indigo-200 rounded-xl p-2.5 flex items-center justify-between gap-2">
+            <p class="text-[11px] font-extrabold text-indigo-950">Bori Nikali (Optional)</p>
             <input type="number" step="1" id="esl-bags" value="${s.bags || ''}" placeholder="Bori" class="w-24 bg-white border border-indigo-300 rounded-xl px-2.5 py-2 text-xs font-extrabold tabular">
           </div>
 
@@ -4454,13 +4785,16 @@
 
     function toggleEditSaleLocation(locType) {
       document.getElementById('esl-loctype').value = locType;
-      document.getElementById('esl-bags-wrap').classList.toggle('hidden', locType !== 'warehouse');
+      document.getElementById('esl-bags-wrap').classList.toggle('hidden', locType === 'ghar');
       document.getElementById('esl-btn-ghar').className = locType === 'ghar'
-        ? 'py-2 rounded-xl border-2 border-teal-600 bg-teal-50 text-teal-900 text-xs font-extrabold'
-        : 'py-2 rounded-xl border-2 border-line bg-white text-sub text-xs font-extrabold';
+        ? 'py-2 rounded-xl border-2 border-teal-600 bg-teal-50 text-teal-900 text-[11px] font-extrabold'
+        : 'py-2 rounded-xl border-2 border-line bg-white text-sub text-[11px] font-extrabold';
+      document.getElementById('esl-btn-gd').className = locType === 'godown'
+        ? 'py-2 rounded-xl border-2 border-purple-600 bg-purple-50 text-purple-900 text-[11px] font-extrabold'
+        : 'py-2 rounded-xl border-2 border-line bg-white text-sub text-[11px] font-extrabold';
       document.getElementById('esl-btn-wh').className = locType === 'warehouse'
-        ? 'py-2 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-900 text-xs font-extrabold'
-        : 'py-2 rounded-xl border-2 border-line bg-white text-sub text-xs font-extrabold';
+        ? 'py-2 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-900 text-[11px] font-extrabold'
+        : 'py-2 rounded-xl border-2 border-line bg-white text-sub text-[11px] font-extrabold';
     }
 
     function updateEditSalePreview() {
@@ -4484,7 +4818,7 @@
       const locType = document.getElementById('esl-loctype').value || 'ghar';
       s.locationType = locType;
       s.locationLabel = (document.getElementById('esl-loclabel').value || '').trim();
-      s.bags = locType === 'warehouse' ? (parseFloat(document.getElementById('esl-bags')?.value) || 0) : 0;
+      s.bags = locType !== 'ghar' ? (parseFloat(document.getElementById('esl-bags')?.value) || 0) : 0;
       s.qty = qty;
       s.rate = rate;
       s.total = Math.round(qty * rate);
@@ -4504,9 +4838,11 @@
 
     function setWhRentMode(mode, approxMonths) {
       document.getElementById('wr-mode').value = mode;
+      const isFlat = document.getElementById('wr-isflat')?.value === '1';
+      const activeCls = isFlat ? 'bg-purple-700 text-white border-purple-700' : 'bg-indigo-700 text-white border-indigo-700';
       ['monthly', 'yearly', 'nikasi'].forEach(m => {
         const b = document.getElementById('wr-m-' + m);
-        if (b) b.className = `py-2 rounded-xl text-[10.5px] font-extrabold border ${mode === m ? 'bg-indigo-700 text-white border-indigo-700' : 'bg-canvas text-sub border-line'}`;
+        if (b) b.className = `py-2 rounded-xl text-[10.5px] font-extrabold border ${mode === m ? activeCls : 'bg-canvas text-sub border-line'}`;
       });
       const mInp = document.getElementById('wr-months');
       if (mInp) {
@@ -4519,7 +4855,8 @@
 
     function recalcWhRent() {
       const m = parseFloat(document.getElementById('wr-months')?.value) || 0;
-      const q = parseFloat(document.getElementById('wr-qty')?.value) || 0;
+      const isFlat = document.getElementById('wr-isflat')?.value === '1';
+      const q = isFlat ? 1 : (parseFloat(document.getElementById('wr-qty')?.value) || 0);
       const r = parseFloat(document.getElementById('wr-rate')?.value) || 0;
       const amtEl = document.getElementById('wr-amt');
       if (amtEl && m > 0 && q > 0 && r > 0) {
@@ -4531,6 +4868,7 @@
       e.preventDefault();
       const c = getCrop(cropId);
       if (!c) return;
+      const isGd = c.storageType === 'godown' || (c.wh && c.wh.rateBasis === 'flat');
       const amount = parseFloat(document.getElementById('wr-amt').value) || 0;
       if (amount <= 0) return;
 
@@ -4541,7 +4879,7 @@
       if (status === 'udhaar') {
         const selP = document.getElementById('wr-party').value;
         if (selP === '__auto__') {
-          const whNm = (c.wh && c.wh.name) ? c.wh.name : 'Warehouse Malik';
+          const whNm = (c.wh && c.wh.name) ? c.wh.name : (isGd ? 'Godown Malik' : 'Warehouse Malik');
           let existing = state.parties.find(p => p.name.toLowerCase() === whNm.toLowerCase());
           if (!existing) {
             existing = { id: 'pt-wh-' + Date.now(), name: whNm, role: 'Warehouse' };
@@ -4553,9 +4891,10 @@
         }
       }
 
-      const modeLbl = mode === 'yearly' ? 'Saal-wise' : mode === 'nikasi' ? 'Nikasi' : 'Mahina-wise';
+      const modeLbl = mode === 'yearly' ? 'Saal-wise' : mode === 'nikasi' ? (isGd ? 'Khali Final' : 'Nikasi') : 'Mahina-wise';
       const userNote = (document.getElementById('wr-note').value || '').trim();
-      const fullNote = `${modeLbl} Kiraya (${months} Mah)${userNote ? ' · ' + userNote : ''}`;
+      const prefix = isGd ? `${modeLbl} Godown Kiraya (${months} Mah)` : `${modeLbl} Kiraya (${months} Mah)`;
+      const fullNote = `${prefix}${userNote ? ' · ' + userNote : ''}`;
 
       state.expenses.push({
         id: 'exp-wh-' + Date.now(),
@@ -4577,7 +4916,7 @@
       saveState();
       closeSheet();
       renderAll();
-      showToast(`${fmtINR(amount)} Warehouse Kiraya save ho gaya!`);
+      showToast(`${fmtINR(amount)} ${isGd ? 'Godown' : 'Warehouse'} Kiraya save ho gaya!`);
     }
 
     // ==================== ADD / EDIT KHARCH SHEET ====================
@@ -4868,7 +5207,7 @@
           <div class="space-y-3">
             <form onsubmit="submitNewPartyFromSettings(event)" class="bg-canvas/70 border border-line rounded-2xl p-3 space-y-2">
               <div class="grid grid-cols-3 gap-1.5">
-                <input type="text" required id="sp-name" placeholder="Malik / Dukan Naam *" class="col-span-2 bg-white border border-line rounded-xl px-2.5 py-2 text-xs font-bold">
+                <input type="text" required id="sp-name" placeholder="Malik / Dukan / Godown *" class="col-span-2 bg-white border border-line rounded-xl px-2.5 py-2 text-xs font-bold">
                 <select id="sp-role" class="bg-white border border-line rounded-xl px-2 py-2 text-xs font-bold">
                   ${roles.map(r => `<option value="${r}">${r}</option>`).join('')}
                 </select>
