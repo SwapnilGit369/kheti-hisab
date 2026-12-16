@@ -3,7 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="application-name" content="KhetiHisab" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="KhetiHisab" />
+  <meta name="theme-color" content="#0A3628" />
   <title>KhetiHisab - Fasal & Kharch Tracker</title>
+  <!-- Alag App Install ke liye relative manifest.json (GitHub folder mein rakhein) -->
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230A3628'/%3E%3Cpath d='M18 48h28M32 48V24M32 34c-8 0-14-6-14-14 8 0 14 6 14 14ZM32 28c8 0 14-6 14-14-8 0-14 6-14 14Z' stroke='%236EE7B7' stroke-width='4.2' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%230A3628'/%3E%3Cpath d='M50 135h80M90 135V68M90 95c-22 0-38-16-38-38 22 0 38 16 38 38ZM90 78c22 0 38-16 38-38-22 0-38 16-38 38Z' stroke='%236EE7B7' stroke-width='11' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -82,16 +90,16 @@
               <div>
                 <div class="flex items-center gap-1.5">
                   <h1 class="text-[17px] font-extrabold tracking-tight leading-none">KhetiHisab</h1>
-                  <span class="px-1.5 py-0.5 rounded-md bg-emerald-300/20 border border-emerald-200/25 text-[9.5px] font-bold text-emerald-100">Rabi 2026-27</span>
+                  <span id="hero-season-badge" class="px-1.5 py-0.5 rounded-md bg-emerald-300/20 border border-emerald-200/25 text-[9.5px] font-bold text-emerald-100">2026-27</span>
                 </div>
               </div>
             </div>
             <div class="flex items-center gap-1.5">
-              <button onclick="openAddKhetSheet()" class="px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-[11px] font-bold flex items-center gap-1 transition">
-                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-                Khet
+              <button onclick="openSettingsSheet('data')" title="Backup & Restore" class="px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-[11px] font-bold flex items-center gap-1 transition">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Backup
               </button>
-              <button onclick="openSettingsSheet()" aria-label="Categories & Settings" class="w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 flex items-center justify-center transition">
+              <button onclick="openSettingsSheet('khet')" aria-label="Settings & Masters" class="w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 flex items-center justify-center transition">
                 <svg class="w-4 h-4 text-emerald-100" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
                   <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
                 </svg>
@@ -122,8 +130,8 @@
               <span id="hero-udhaar-lbl" class="text-amber-200">Udhaar 0%</span>
             </div>
             <div class="w-full h-1.5 rounded-full bg-black/25 overflow-hidden flex">
-              <div id="hero-cash-bar" class="h-full bg-emerald-400 transition-all duration-300" style="width: 70%"></div>
-              <div id="hero-udhaar-bar" class="h-full bg-amber-400 transition-all duration-300" style="width: 30%"></div>
+              <div id="hero-cash-bar" class="h-full bg-emerald-400 transition-all duration-300" style="width: 0%"></div>
+              <div id="hero-udhaar-bar" class="h-full bg-amber-400 transition-all duration-300" style="width: 0%"></div>
             </div>
           </div>
         </div>
@@ -135,7 +143,7 @@
           <div class="space-y-2.5">
             <div class="flex items-center justify-between px-0.5">
               <div>
-                <h2 id="khet-grid-title" class="text-xs font-extrabold uppercase tracking-wider text-sub">Mere Khet (4)</h2>
+                <h2 id="khet-grid-title" class="text-xs font-extrabold uppercase tracking-wider text-sub">Mere Khet (0)</h2>
                 <p id="khet-total-area" class="text-[10px] font-bold text-mute tabular mt-0.5"></p>
               </div>
               <div class="flex items-center gap-1.5">
@@ -286,6 +294,9 @@
       </div>
     </div>
 
+    <!-- Hidden File Input for JSON Backup Restore -->
+    <input type="file" id="restore-file-input" accept=".json,application/json" class="hidden" onchange="handleRestoreFileSelect(event)" />
+
     <!-- Bottom Toast -->
     <div id="toast" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 bg-[#0C3629] text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 whitespace-nowrap">
       Save ho gaya!
@@ -294,9 +305,17 @@
   </div>
 
   <script>
-    // ==================== CONSTANTS & HELPERS ====================
-    const TODAY = '2026-12-16';
-    const STORAGE_KEY = 'khetihisab_v9_smart_hisab';
+    // ==================== CONSTANTS & LIVE DATE HELPERS ====================
+    function getTodayStr() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    const TODAY = getTodayStr();
+    const STORAGE_KEY = 'khetihisab_live_v1'; // Fresh key — koi purana dummy data nahi aayega
     const BIGHA_PER_ACRE = 1.5; // Local standard: 1 Acre = 1.5 Bigha
     const UOMS = ['Ghanta', 'Bigha', 'Acre', 'Quintal', 'Trip', 'Bori', 'Kg', 'Litre', 'Packet', 'Tanki', 'Din', 'Trolley', 'Nag', 'Lumpsum'];
 
@@ -333,12 +352,6 @@
       { color: '#0369A1', bg: '#E0F2FE' },
       { color: '#6D28D9', bg: '#EDE9FE' }
     ];
-
-    function addDays(dateStr, days) {
-      const d = new Date(dateStr + 'T00:00:00');
-      d.setDate(d.getDate() + days);
-      return d.toISOString().slice(0, 10);
-    }
 
     function diffDays(fromStr, toStr = TODAY) {
       if (!fromStr) return 0;
@@ -382,128 +395,82 @@
       toastTimer = setTimeout(() => {
         t.classList.remove('opacity-100');
         t.classList.add('opacity-0');
-      }, 2400);
+      }, 2600);
     }
 
-    // ==================== DEFAULT DEMO DATA & STATE ====================
-    function getDefaultState() {
+    // ==================== CLEAN EMPTY STATE (NO DUMMY DATA) ====================
+    function getDefaultCategories() {
+      return [
+        {
+          id: 'cat-tractor', name: 'Tractor & Machinery', color: '#D97706', bg: '#FEF3C7', hidden: false,
+          subs: [
+            { id: 's-rot', name: 'Rotavator', uom: 'Ghanta' },
+            { id: 's-cul', name: 'Cultivator', uom: 'Ghanta' },
+            { id: 's-sd',  name: 'Seed Drill (Buwai)', uom: 'Bigha' },
+            { id: 's-thr', name: 'Thresher / Harvester', uom: 'Quintal' },
+            { id: 's-trl', name: 'Trolley Bhada', uom: 'Trip' }
+          ]
+        },
+        {
+          id: 'cat-khad', name: 'Khad & Urvarak', color: '#059669', bg: '#D1FAE5', hidden: false,
+          subs: [
+            { id: 's-dap', name: 'DAP', uom: 'Bori' },
+            { id: 's-ure', name: 'Urea', uom: 'Bori' },
+            { id: 's-pot', name: 'Potash / Sulphur', uom: 'Bori' },
+            { id: 's-gob', name: 'Gobar Khad', uom: 'Trolley' }
+          ]
+        },
+        {
+          id: 'cat-dawai', name: 'Dawai & Spray', color: '#7C3AED', bg: '#EDE9FE', hidden: false,
+          subs: [
+            { id: 's-ket', name: 'Keetnashak', uom: 'Litre' },
+            { id: 's-faf', name: 'Fafundnashak', uom: 'Packet' },
+            { id: 's-kha', name: 'Kharpatwar Nashak', uom: 'Litre' },
+            { id: 's-spr', name: 'Spray Majdoori', uom: 'Tanki' }
+          ]
+        },
+        {
+          id: 'cat-beej', name: 'Beej & Upchar', color: '#2563EB', bg: '#DBEAFE', hidden: false,
+          subs: [
+            { id: 's-bj',  name: 'Beej Kharid', uom: 'Kg' },
+            { id: 's-upc', name: 'Beej Upchar', uom: 'Packet' }
+          ]
+        },
+        {
+          id: 'cat-sinchai', name: 'Sinchai', color: '#0284C7', bg: '#E0F2FE', hidden: false,
+          subs: [
+            { id: 's-dsl', name: 'Diesel / Engine', uom: 'Litre' },
+            { id: 's-bjl', name: 'Motor Bijli Bill', uom: 'Lumpsum' },
+            { id: 's-pip', name: 'Pipe / Sprinkler', uom: 'Lumpsum' }
+          ]
+        },
+        {
+          id: 'cat-majdoori', name: 'Majdoori', color: '#E11D48', bg: '#FFE4E6', hidden: false,
+          subs: [
+            { id: 's-rop', name: 'Buwai / Ropai', uom: 'Din' },
+            { id: 's-nin', name: 'Nindai-Gudai', uom: 'Din' },
+            { id: 's-kat', name: 'Katai Majdoori', uom: 'Bigha' }
+          ]
+        },
+        {
+          id: 'cat-mandi', name: 'Mandi & Transport', color: '#0D9488', bg: '#CCFBF1', hidden: false,
+          subs: [
+            { id: 's-pkp', name: 'Pickup / Trolley', uom: 'Trip' },
+            { id: 's-ham', name: 'Hammali & Tulai', uom: 'Quintal' },
+            { id: 's-bar', name: 'Bardana / Bori', uom: 'Nag' }
+          ]
+        }
+      ];
+    }
+
+    function getEmptyState() {
       return {
-        plots: [
-          { id: 'p1', name: 'Bada Khet',   area: 4,   unit: 'Bigha', theme: 'emerald' },
-          { id: 'p2', name: 'Nahar Wala',  area: 3,   unit: 'Bigha', theme: 'blue' },
-          { id: 'p3', name: 'Road Wala',   area: 2.5, unit: 'Bigha', theme: 'amber' },
-          { id: 'p4', name: 'Nadi Kinare', area: 2,   unit: 'Bigha', theme: 'violet' }
-        ],
-        crops: [
-          {
-            id: 'c1', plotId: 'p1', name: 'Desi Chana', season: 'Rabi 2026', area: 4,
-            sowingDate: addDays(TODAY, -42), harvestDate: null, lockedAge: null,
-            status: 'growing', totalQty: 0, soldQty: 0, sales: []
-          },
-          {
-            id: 'c2', plotId: 'p2', name: 'Gehu', season: 'Rabi 2026', area: 3,
-            sowingDate: addDays(TODAY, -26), harvestDate: null, lockedAge: null,
-            status: 'growing', totalQty: 0, soldQty: 0, sales: []
-          },
-          {
-            id: 'c3', plotId: 'p3', name: 'Soyabean', season: 'Kharif 2026', area: 2.5,
-            sowingDate: '2026-06-28', harvestDate: '2026-10-04', lockedAge: 98,
-            status: 'stock', totalQty: 18, soldQty: 8,
-            sales: [
-              { id: 's1', date: '2026-11-18', qty: 8, rate: 4600, total: 36800, billNo: 'MP-704', note: 'Mandi Bikri' }
-            ]
-          },
-          {
-            id: 'c4', plotId: 'p4', name: 'Pyaz', season: 'Rabi 2026', area: 2,
-            sowingDate: addDays(TODAY, -15), harvestDate: null, lockedAge: null,
-            status: 'growing', totalQty: 0, soldQty: 0, sales: []
-          }
-        ],
-        categories: [
-          {
-            id: 'cat-tractor', name: 'Tractor & Machinery', color: '#D97706', bg: '#FEF3C7', hidden: false,
-            subs: [
-              { id: 's-rot', name: 'Rotavator', uom: 'Ghanta' },
-              { id: 's-cul', name: 'Cultivator', uom: 'Ghanta' },
-              { id: 's-sd',  name: 'Seed Drill (Buwai)', uom: 'Bigha' },
-              { id: 's-thr', name: 'Thresher / Harvester', uom: 'Quintal' },
-              { id: 's-trl', name: 'Trolley Bhada', uom: 'Trip' }
-            ]
-          },
-          {
-            id: 'cat-khad', name: 'Khad & Urvarak', color: '#059669', bg: '#D1FAE5', hidden: false,
-            subs: [
-              { id: 's-dap', name: 'DAP', uom: 'Bori' },
-              { id: 's-ure', name: 'Urea', uom: 'Bori' },
-              { id: 's-pot', name: 'Potash / Sulphur', uom: 'Bori' },
-              { id: 's-gob', name: 'Gobar Khad', uom: 'Trolley' }
-            ]
-          },
-          {
-            id: 'cat-dawai', name: 'Dawai & Spray', color: '#7C3AED', bg: '#EDE9FE', hidden: false,
-            subs: [
-              { id: 's-ket', name: 'Keetnashak', uom: 'Litre' },
-              { id: 's-faf', name: 'Fafundnashak', uom: 'Packet' },
-              { id: 's-kha', name: 'Kharpatwar Nashak', uom: 'Litre' },
-              { id: 's-spr', name: 'Spray Majdoori', uom: 'Tanki' }
-            ]
-          },
-          {
-            id: 'cat-beej', name: 'Beej & Upchar', color: '#2563EB', bg: '#DBEAFE', hidden: false,
-            subs: [
-              { id: 's-bj',  name: 'Beej Kharid', uom: 'Kg' },
-              { id: 's-upc', name: 'Beej Upchar', uom: 'Packet' }
-            ]
-          },
-          {
-            id: 'cat-sinchai', name: 'Sinchai', color: '#0284C7', bg: '#E0F2FE', hidden: false,
-            subs: [
-              { id: 's-dsl', name: 'Diesel / Engine', uom: 'Litre' },
-              { id: 's-bjl', name: 'Motor Bijli Bill', uom: 'Lumpsum' },
-              { id: 's-pip', name: 'Pipe / Sprinkler', uom: 'Lumpsum' }
-            ]
-          },
-          {
-            id: 'cat-majdoori', name: 'Majdoori', color: '#E11D48', bg: '#FFE4E6', hidden: false,
-            subs: [
-              { id: 's-rop', name: 'Buwai / Ropai', uom: 'Din' },
-              { id: 's-nin', name: 'Nindai-Gudai', uom: 'Din' },
-              { id: 's-kat', name: 'Katai Majdoori', uom: 'Bigha' }
-            ]
-          },
-          {
-            id: 'cat-mandi', name: 'Mandi & Transport', color: '#0D9488', bg: '#CCFBF1', hidden: false,
-            subs: [
-              { id: 's-pkp', name: 'Pickup / Trolley', uom: 'Trip' },
-              { id: 's-ham', name: 'Hammali & Tulai', uom: 'Quintal' },
-              { id: 's-bar', name: 'Bardana / Bori', uom: 'Nag' }
-            ]
-          }
-        ],
-        parties: [
-          { id: 'pt1', name: 'Ramesh Tractor Wala', role: 'Tractor' },
-          { id: 'pt2', name: 'Mahalaxmi Krishi Kendra', role: 'Khad-Beej' },
-          { id: 'pt3', name: 'Suresh Mukadam', role: 'Majdoori' }
-        ],
-        expenses: [
-          { id: 'e1', date: addDays(TODAY, -1),  cropId: 'c1', catId: 'cat-dawai',    subId: 's-ket', uom: 'Litre',   qty: 1.5, rate: 900,  amount: 1350, status: 'udhaar', partyId: 'pt2', billNo: 'KK-408', note: 'Illi ki dawai' },
-          { id: 'e2', date: addDays(TODAY, -2),  cropId: 'c4', catId: 'cat-majdoori', subId: 's-rop', uom: 'Din',     qty: 8,   rate: 350,  amount: 2800, status: 'paid',   partyId: 'pt3', billNo: '',       note: 'Pyaz ropai' },
-          { id: 'e3', date: addDays(TODAY, -4),  cropId: 'c2', catId: 'cat-khad',     subId: 's-ure', uom: 'Bori',    qty: 3,   rate: 300,  amount: 900,  status: 'paid',   partyId: '',    billNo: 'SO-88',  note: 'Pehli urea' },
-          { id: 'e4', date: addDays(TODAY, -6),  cropId: 'c1', catId: 'cat-khad',     subId: 's-dap', uom: 'Bori',    qty: 2,   rate: 1350, amount: 2700, status: 'udhaar', partyId: 'pt2', billNo: 'KK-392', note: 'Buwai DAP' },
-          { id: 'e5', date: addDays(TODAY, -9),  cropId: 'c4', catId: 'cat-tractor',  subId: 's-rot', uom: 'Ghanta',  qty: 2,   rate: 1000, amount: 2000, status: 'udhaar', partyId: 'pt1', billNo: 'RT-112', note: 'Khet taiyari' },
-          { id: 'e6', date: addDays(TODAY, -12), cropId: 'c2', catId: 'cat-beej',     subId: 's-bj',  uom: 'Kg',      qty: 120, rate: 35,   amount: 4200, status: 'paid',   partyId: 'pt2', billNo: 'KK-375', note: 'Lokwan gehu' },
-          { id: 'e7', date: addDays(TODAY, -15), cropId: 'c1', catId: 'cat-tractor',  subId: 's-rot', uom: 'Ghanta',  qty: 3,   rate: 1000, amount: 3000, status: 'udhaar', partyId: 'pt1', billNo: 'RT-104', note: 'Chana rotavator' },
-          { id: 'e8', date: addDays(TODAY, -18), cropId: 'c1', catId: 'cat-tractor',  subId: 's-sd',  uom: 'Bigha',   qty: 4,   rate: 600,  amount: 2400, status: 'udhaar', partyId: 'pt1', billNo: 'RT-101', note: 'Seed drill buwai' },
-          { id: 'e9', date: addDays(TODAY, -21), cropId: 'c1', catId: 'cat-beej',     subId: 's-bj',  uom: 'Kg',      qty: 30,  rate: 80,   amount: 2400, status: 'paid',   partyId: '',    billNo: '',       note: 'Desi chana beej' },
-          { id: 'e10', date: addDays(TODAY, -25), cropId: 'c2', catId: 'cat-tractor', subId: 's-cul', uom: 'Ghanta',  qty: 2,   rate: 800,  amount: 1600, status: 'paid',   partyId: 'pt1', billNo: 'RT-095', note: 'Cultivator jotai' },
-          { id: 'e11', date: '2026-11-18',        cropId: 'c3', catId: 'cat-mandi',   subId: 's-pkp', uom: 'Trip',    qty: 1,   rate: 850,  amount: 850,  status: 'paid',   partyId: '',    billNo: '',       note: '8 Qtl mandi bhada' },
-          { id: 'e12', date: '2026-10-05',        cropId: 'c3', catId: 'cat-tractor', subId: 's-thr', uom: 'Quintal', qty: 18,  rate: 120,  amount: 2160, status: 'paid',   partyId: 'pt1', billNo: 'RT-064', note: 'Soyabean thresher' },
-          { id: 'e13', date: '2026-08-12',        cropId: 'c3', catId: 'cat-dawai',   subId: 's-ket', uom: 'Litre',   qty: 2,   rate: 850,  amount: 1700, status: 'paid',   partyId: 'pt2', billNo: 'KK-210', note: 'Soyabean spray' },
-          { id: 'e14', date: '2026-06-29',        cropId: 'c3', catId: 'cat-khad',    subId: 's-dap', uom: 'Bori',    qty: 2,   rate: 1350, amount: 2700, status: 'paid',   partyId: 'pt2', billNo: 'KK-144', note: 'Kharif DAP' }
-        ],
-        partyPayments: [
-          { id: 'pp1', partyId: 'pt1', date: addDays(TODAY, -5), amount: 2000, note: 'UPI Jama' }
-        ]
+        plots: [],
+        crops: [],
+        categories: getDefaultCategories(),
+        parties: [],
+        expenses: [],
+        partyPayments: []
       };
     }
 
@@ -513,14 +480,17 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && Array.isArray(parsed.plots) && Array.isArray(parsed.crops) && Array.isArray(parsed.categories)) {
-            parsed.partyPayments = parsed.partyPayments || [];
+            parsed.parties = Array.isArray(parsed.parties) ? parsed.parties : [];
+            parsed.expenses = Array.isArray(parsed.expenses) ? parsed.expenses : [];
+            parsed.partyPayments = Array.isArray(parsed.partyPayments) ? parsed.partyPayments : [];
+            if (!parsed.categories.length) parsed.categories = getDefaultCategories();
             return parsed;
           }
         }
       } catch (err) {
         console.warn('Storage load fallback:', err);
       }
-      return getDefaultState();
+      return getEmptyState();
     }
 
     function saveState() {
@@ -543,8 +513,8 @@
     let expandedReportCatId = null;
     let udhaarRoleFilter = 'all';
     let expandedPartyId = null;
+    let pendingRestoreData = null;
 
-    // Pre-defined Menu Q&A ("Hisab Puchho") State
     let hisabQ = {
       type: 'party_due',
       partyId: '',
@@ -643,6 +613,170 @@
       }
     }
 
+    // ==================== BACKUP, RESTORE & FULL DB RESET ====================
+    function buildBackupPayload() {
+      return {
+        app: 'KhetiHisab',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        data: {
+          plots: state.plots,
+          crops: state.crops,
+          categories: state.categories,
+          parties: state.parties,
+          expenses: state.expenses,
+          partyPayments: state.partyPayments
+        }
+      };
+    }
+
+    function downloadBackupJSON() {
+      const payload = buildBackupPayload();
+      const jsonStr = JSON.stringify(payload, null, 2);
+      const blob = new Blob([jsonStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `KhetiHisab_Backup_${TODAY}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast(`Backup file download ho gayi!`);
+    }
+
+    async function copyBackupText() {
+      const jsonStr = JSON.stringify(buildBackupPayload());
+      try {
+        await navigator.clipboard.writeText(jsonStr);
+        showToast('Backup JSON copy ho gaya!');
+      } catch (err) {
+        const ta = document.createElement('textarea');
+        ta.value = jsonStr;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('Backup JSON copy ho gaya!');
+      }
+    }
+
+    function triggerRestoreFilePicker() {
+      const inp = document.getElementById('restore-file-input');
+      if (inp) {
+        inp.value = '';
+        inp.click();
+      }
+    }
+
+    function validateAndParseBackup(rawText) {
+      let parsed;
+      try {
+        parsed = JSON.parse(rawText);
+      } catch (e) {
+        throw new Error('Galat JSON file/text hai');
+      }
+      const d = (parsed && parsed.app === 'KhetiHisab' && parsed.data) ? parsed.data : parsed;
+      if (!d || !Array.isArray(d.plots) || !Array.isArray(d.crops) || !Array.isArray(d.expenses)) {
+        throw new Error('Yeh KhetiHisab ka valid backup nahi hai');
+      }
+      return {
+        plots: d.plots,
+        crops: d.crops,
+        categories: (Array.isArray(d.categories) && d.categories.length) ? d.categories : getDefaultCategories(),
+        parties: Array.isArray(d.parties) ? d.parties : [],
+        expenses: d.expenses,
+        partyPayments: Array.isArray(d.partyPayments) ? d.partyPayments : []
+      };
+    }
+
+    function handleRestoreFileSelect(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function () {
+        try {
+          pendingRestoreData = validateAndParseBackup(reader.result);
+          openSettingsSheet('data');
+          showToast('Backup padh liya — neeche Restore confirm karein');
+        } catch (err) {
+          pendingRestoreData = null;
+          showToast(err.message || 'Backup file valid nahi hai');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function parsePastedBackup() {
+      const raw = (document.getElementById('paste-backup-box')?.value || '').trim();
+      if (!raw) {
+        showToast('Pehle Backup JSON paste karein');
+        return;
+      }
+      try {
+        pendingRestoreData = validateAndParseBackup(raw);
+        openSettingsSheet('data');
+        showToast('Backup ready — Restore confirm karein');
+      } catch (err) {
+        pendingRestoreData = null;
+        showToast(err.message || 'JSON sahi nahi hai');
+      }
+    }
+
+    function confirmApplyRestore() {
+      if (!pendingRestoreData) return;
+      state = pendingRestoreData;
+      pendingRestoreData = null;
+      selectedPlotId = null;
+      expandedExpId = null;
+      expandedPartyId = null;
+      reportFilter = 'all';
+      confirmDeleteKey = null;
+      saveState();
+      closeSheet();
+      renderAll();
+      showToast('Poora Backup restore ho gaya!');
+    }
+
+    function clearTransactionsOnly() {
+      state.crops = [];
+      state.expenses = [];
+      state.partyPayments = [];
+      selectedPlotId = null;
+      expandedExpId = null;
+      reportFilter = 'all';
+      confirmDeleteKey = null;
+      saveState();
+      closeSheet();
+      renderAll();
+      showToast('Sabhi fasal aur kharch clear ho gaye (Khet safe hain)');
+    }
+
+    function executeFullDbReset() {
+      const inp = document.getElementById('full-reset-confirm-input');
+      const val = (inp ? inp.value : '').trim().toUpperCase();
+      if (val !== 'RESET') {
+        showToast('Confirm karne ke liye RESET likhein');
+        return;
+      }
+      // Purani saari keys bhi saaf karein
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem('khetihisab_v9_smart_hisab');
+      } catch (e) {}
+      state = getEmptyState();
+      selectedPlotId = null;
+      expandedExpId = null;
+      expandedPartyId = null;
+      reportFilter = 'all';
+      confirmDeleteKey = null;
+      pendingRestoreData = null;
+      saveState();
+      closeSheet();
+      renderAll();
+      showToast('Full Database Reset ho gaya — sab kuch ₹0 par hai');
+    }
+
     // ==================== NAVIGATION & CORE ACTIONS ====================
     function switchTab(tab) {
       currentTab = tab;
@@ -736,17 +870,6 @@
       showToast(`${plot.name} delete ho gaya`);
     }
 
-    function resetDemoData() {
-      state = getDefaultState();
-      selectedPlotId = null;
-      expandedExpId = null;
-      confirmDeleteKey = null;
-      saveState();
-      closeSheet();
-      renderAll();
-      showToast('Demo data reset ho gaya');
-    }
-
     function toggleExpRow(id) {
       expandedExpId = (expandedExpId === id) ? null : id;
       confirmDeleteKey = null;
@@ -767,13 +890,15 @@
 
     function openHisabMenuSheet(initialType = 'party_due') {
       hisabQ.type = initialType;
-      if (!hisabQ.partyId && state.parties[0]) hisabQ.partyId = state.parties[0].id;
-      if (!hisabQ.cropId && state.crops[0]) hisabQ.cropId = state.crops[0].id;
-      if (!hisabQ.catId && state.categories[0]) hisabQ.catId = state.categories[0].id;
+      if (!getParty(hisabQ.partyId) && hisabQ.partyId !== '__all__') {
+        hisabQ.partyId = state.parties[0] ? state.parties[0].id : '__all__';
+      }
+      if (!getCrop(hisabQ.cropId)) hisabQ.cropId = state.crops[0] ? state.crops[0].id : '';
+      if (!getCat(hisabQ.catId)) hisabQ.catId = state.categories[0] ? state.categories[0].id : '';
       const allSubs = getAllSubs();
-      if (!hisabQ.subId && allSubs[0]) hisabQ.subId = allSubs[0].id;
+      if (!allSubs.some(s => s.id === hisabQ.subId)) hisabQ.subId = allSubs[0] ? allSubs[0].id : '';
       const stockOrAny = state.crops.find(c => c.status === 'stock') || state.crops[0];
-      if (!hisabQ.stockCropId && stockOrAny) hisabQ.stockCropId = stockOrAny.id;
+      if (!getCrop(hisabQ.stockCropId)) hisabQ.stockCropId = stockOrAny ? stockOrAny.id : '';
 
       renderHisabMenuSheet();
     }
@@ -803,104 +928,107 @@
       let pickerHtml = '';
       let answerHtml = '';
 
-      // Q1: MALIK / DUKAN KO KITNA DENA BAKI HAI?
       if (hisabQ.type === 'party_due') {
-        const pt = getParty(hisabQ.partyId) || state.parties[0];
-        if (pt) hisabQ.partyId = pt.id;
-        pickerHtml = `
-          <div>
-            <label class="block text-[11px] font-extrabold text-sub mb-1">Malik / Dukan Chunein (Master se)</label>
-            <select onchange="hisabQ.partyId=this.value; renderHisabMenuSheet()" class="w-full bg-canvas border border-line rounded-xl px-3 py-2.5 text-xs font-extrabold text-ink">
-              <option value="__all__" ${hisabQ.partyId === '__all__' ? 'selected' : ''}>Sabhi Malik / Dukan (${state.parties.length})</option>
-              ${state.parties.map(p => `<option value="${p.id}" ${hisabQ.partyId === p.id ? 'selected' : ''}>${p.name} (${p.role})</option>`).join('')}
-            </select>
-          </div>
-        `;
+        if (!state.parties.length) {
+          answerHtml = `<div class="rounded-2xl border border-line bg-canvas/55 p-4 text-center text-xs font-bold text-sub">Abhi koi Malik / Dukandar add nahi hai. Udhaar tab ya Kharch entry se jodein.</div>`;
+        } else {
+          const pt = getParty(hisabQ.partyId);
+          pickerHtml = `
+            <div>
+              <label class="block text-[11px] font-extrabold text-sub mb-1">Malik / Dukan Chunein (Master se)</label>
+              <select onchange="hisabQ.partyId=this.value; renderHisabMenuSheet()" class="w-full bg-canvas border border-line rounded-xl px-3 py-2.5 text-xs font-extrabold text-ink">
+                <option value="__all__" ${hisabQ.partyId === '__all__' ? 'selected' : ''}>Sabhi Malik / Dukan (${state.parties.length})</option>
+                ${state.parties.map(p => `<option value="${p.id}" ${hisabQ.partyId === p.id ? 'selected' : ''}>${p.name} (${p.role})</option>`).join('')}
+              </select>
+            </div>
+          `;
 
-        if (hisabQ.partyId === '__all__') {
-          const totalBaki = totalPendingUdhaar();
-          const rows = state.parties.map(p => ({ p, bal: partyBalance(p.id), udh: partyUdhaarTotal(p.id), paid: partyPaidTotal(p.id) }))
-            .sort((a, b) => b.bal - a.bal);
-          answerHtml = `
-            <div class="rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5 space-y-2.5">
-              <div class="flex items-center justify-between">
-                <div>
-                  <p class="text-[10.5px] font-bold text-amber-800">Sabhi Party ka Kul Baki</p>
-                  <p class="text-xl font-extrabold text-[#92400E] tabular">${fmtINR(totalBaki)}</p>
-                </div>
-                <span class="px-2.5 py-1 rounded-full bg-amber-200/70 text-amber-950 text-[10.5px] font-extrabold">${rows.filter(r => r.bal > 0).length} Party Baki</span>
-              </div>
-              <div class="space-y-1.5 pt-2 border-t border-amber-200/80">
-                ${rows.map(r => `
-                  <div class="bg-white rounded-xl px-3 py-2 border border-amber-100 flex items-center justify-between gap-2">
-                    <div class="min-w-0">
-                      <p class="text-xs font-extrabold text-ink truncate">${r.p.name}</p>
-                      <p class="text-[10px] font-semibold text-sub">Udhaar ${fmtINR(r.udh)} · Jama ${fmtINR(r.paid)}</p>
-                    </div>
-                    <button onclick="jumpToPartyInUdhaar('${r.p.id}')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold tabular shrink-0 ${r.bal > 0 ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-800'}">
-                      ${r.bal > 0 ? fmtINR(r.bal) : 'Chukta'}
-                    </button>
+          if (hisabQ.partyId === '__all__' || !pt) {
+            const totalBaki = totalPendingUdhaar();
+            const rows = state.parties.map(p => ({ p, bal: partyBalance(p.id), udh: partyUdhaarTotal(p.id), paid: partyPaidTotal(p.id) }))
+              .sort((a, b) => b.bal - a.bal);
+            answerHtml = `
+              <div class="rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5 space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <p class="text-[10.5px] font-bold text-amber-800">Sabhi Party ka Kul Baki</p>
+                    <p class="text-xl font-extrabold text-[#92400E] tabular">${fmtINR(totalBaki)}</p>
                   </div>
-                `).join('')}
-              </div>
-            </div>
-          `;
-        } else if (pt) {
-          const udh = partyUdhaarTotal(pt.id);
-          const paid = partyPaidTotal(pt.id);
-          const bal = partyBalance(pt.id);
-          const items = state.expenses.filter(e => e.partyId === pt.id && e.status === 'udhaar').sort((a,b) => new Date(b.date) - new Date(a.date));
-          answerHtml = `
-            <div class="rounded-2xl border border-amber-200 bg-amber-50/75 p-3.5 space-y-3">
-              <div class="flex items-start justify-between gap-2">
-                <div>
-                  <p class="text-[11px] font-bold text-amber-900">${pt.name} (${pt.role})</p>
-                  <p class="text-2xl font-extrabold tabular mt-0.5 ${bal > 0 ? 'text-[#92400E]' : 'text-emerald-700'}">${bal > 0 ? fmtINR(bal) + ' Dena Baki' : 'Hisab Chukta (₹0)'}</p>
+                  <span class="px-2.5 py-1 rounded-full bg-amber-200/70 text-amber-950 text-[10.5px] font-extrabold">${rows.filter(r => r.bal > 0).length} Party Baki</span>
                 </div>
-                <button onclick="jumpToPartyInUdhaar('${pt.id}')" class="px-2.5 py-1.5 rounded-xl bg-[#7C2D12] text-white text-[11px] font-extrabold shrink-0">Jama Karein</button>
-              </div>
-              <div class="grid grid-cols-3 gap-1.5 bg-white rounded-xl p-2 text-center border border-amber-200/70">
-                <div><p class="text-[9.5px] font-bold text-mute">Kul Udhaar</p><p class="text-xs font-extrabold text-ink tabular">${fmtINR(udh)}</p></div>
-                <div class="border-x border-line"><p class="text-[9.5px] font-bold text-mute">Jama Kiye</p><p class="text-xs font-extrabold text-emerald-700 tabular">${fmtINR(paid)}</p></div>
-                <div><p class="text-[9.5px] font-bold text-mute">Baki</p><p class="text-xs font-extrabold text-amber-800 tabular">${fmtINR(bal)}</p></div>
-              </div>
-              <div class="space-y-1.5">
-                <p class="text-[10px] font-extrabold uppercase tracking-wider text-amber-900/80">Udhaar Kaam / Bills (${items.length})</p>
-                ${items.map(e => {
-                  const sub = getSub(e.catId, e.subId);
-                  const crop = getCrop(e.cropId);
-                  return `
-                    <div class="bg-white rounded-xl px-2.5 py-2 border border-amber-100 flex items-center justify-between gap-2">
+                <div class="space-y-1.5 pt-2 border-t border-amber-200/80">
+                  ${rows.map(r => `
+                    <div class="bg-white rounded-xl px-3 py-2 border border-amber-100 flex items-center justify-between gap-2">
                       <div class="min-w-0">
-                        <p class="text-xs font-extrabold text-ink truncate">${sub ? sub.name : 'Kaam'} · ${crop ? crop.name : ''}${e.billNo ? ' (#' + e.billNo + ')' : ''}</p>
-                        <p class="text-[10px] font-semibold text-sub">${fmtDate(e.date)}${e.uom !== 'Lumpsum' && e.qty ? ` · ${e.qty} ${e.uom} × ₹${e.rate}` : ''}</p>
+                        <p class="text-xs font-extrabold text-ink truncate">${r.p.name}</p>
+                        <p class="text-[10px] font-semibold text-sub">Udhaar ${fmtINR(r.udh)} · Jama ${fmtINR(r.paid)}</p>
                       </div>
-                      <span class="text-xs font-extrabold text-amber-900 tabular shrink-0">${fmtINR(e.amount)}</span>
+                      <button onclick="jumpToPartyInUdhaar('${r.p.id}')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold tabular shrink-0 ${r.bal > 0 ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-800'}">
+                        ${r.bal > 0 ? fmtINR(r.bal) : 'Chukta'}
+                      </button>
                     </div>
-                  `;
-                }).join('') || '<p class="text-xs font-semibold text-sub">Koi udhaar entry nahi hai</p>'}
+                  `).join('')}
+                </div>
               </div>
-            </div>
-          `;
+            `;
+          } else {
+            const udh = partyUdhaarTotal(pt.id);
+            const paid = partyPaidTotal(pt.id);
+            const bal = partyBalance(pt.id);
+            const items = state.expenses.filter(e => e.partyId === pt.id && e.status === 'udhaar').sort((a,b) => new Date(b.date) - new Date(a.date));
+            answerHtml = `
+              <div class="rounded-2xl border border-amber-200 bg-amber-50/75 p-3.5 space-y-3">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <p class="text-[11px] font-bold text-amber-900">${pt.name} (${pt.role})</p>
+                    <p class="text-2xl font-extrabold tabular mt-0.5 ${bal > 0 ? 'text-[#92400E]' : 'text-emerald-700'}">${bal > 0 ? fmtINR(bal) + ' Dena Baki' : 'Hisab Chukta (₹0)'}</p>
+                  </div>
+                  <button onclick="jumpToPartyInUdhaar('${pt.id}')" class="px-2.5 py-1.5 rounded-xl bg-[#7C2D12] text-white text-[11px] font-extrabold shrink-0">Jama Karein</button>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5 bg-white rounded-xl p-2 text-center border border-amber-200/70">
+                  <div><p class="text-[9.5px] font-bold text-mute">Kul Udhaar</p><p class="text-xs font-extrabold text-ink tabular">${fmtINR(udh)}</p></div>
+                  <div class="border-x border-line"><p class="text-[9.5px] font-bold text-mute">Jama Kiye</p><p class="text-xs font-extrabold text-emerald-700 tabular">${fmtINR(paid)}</p></div>
+                  <div><p class="text-[9.5px] font-bold text-mute">Baki</p><p class="text-xs font-extrabold text-amber-800 tabular">${fmtINR(bal)}</p></div>
+                </div>
+                <div class="space-y-1.5">
+                  <p class="text-[10px] font-extrabold uppercase tracking-wider text-amber-900/80">Udhaar Kaam / Bills (${items.length})</p>
+                  ${items.map(e => {
+                    const sub = getSub(e.catId, e.subId);
+                    const crop = getCrop(e.cropId);
+                    return `
+                      <div class="bg-white rounded-xl px-2.5 py-2 border border-amber-100 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                          <p class="text-xs font-extrabold text-ink truncate">${sub ? sub.name : 'Kaam'} · ${crop ? crop.name : ''}${e.billNo ? ' (#' + e.billNo + ')' : ''}</p>
+                          <p class="text-[10px] font-semibold text-sub">${fmtDate(e.date)}${e.uom !== 'Lumpsum' && e.qty ? ` · ${e.qty} ${e.uom} × ₹${e.rate}` : ''}</p>
+                        </div>
+                        <span class="text-xs font-extrabold text-amber-900 tabular shrink-0">${fmtINR(e.amount)}</span>
+                      </div>
+                    `;
+                  }).join('') || '<p class="text-xs font-semibold text-sub">Koi udhaar entry nahi hai</p>'}
+                </div>
+              </div>
+            `;
+          }
         }
       }
 
-      // Q2: FASAL LAGAT PRATI BIGHA / ACRE
       else if (hisabQ.type === 'crop_cost') {
-        const crop = getCrop(hisabQ.cropId) || state.crops[0];
-        if (crop) hisabQ.cropId = crop.id;
-        pickerHtml = `
-          <div>
-            <label class="block text-[11px] font-extrabold text-sub mb-1">Fasal Chunein (Master se)</label>
-            <select onchange="hisabQ.cropId=this.value; renderHisabMenuSheet()" class="w-full bg-canvas border border-line rounded-xl px-3 py-2.5 text-xs font-extrabold text-ink">
-              ${state.crops.map(c => {
-                const p = getPlot(c.plotId);
-                return `<option value="${c.id}" ${hisabQ.cropId === c.id ? 'selected' : ''}>${p ? p.name : ''} · ${c.name} (${c.status === 'growing' ? 'Khet Mein' : c.status === 'stock' ? 'Stock' : 'Final'})</option>`;
-              }).join('')}
-            </select>
-          </div>
-        `;
-        if (crop) {
+        if (!state.crops.length) {
+          answerHtml = `<div class="rounded-2xl border border-line bg-canvas/55 p-4 text-center text-xs font-bold text-sub">Abhi koi fasal darj nahi hai. Khet add karke fasal boyein.</div>`;
+        } else {
+          const crop = getCrop(hisabQ.cropId) || state.crops[0];
+          hisabQ.cropId = crop.id;
+          pickerHtml = `
+            <div>
+              <label class="block text-[11px] font-extrabold text-sub mb-1">Fasal Chunein (Master se)</label>
+              <select onchange="hisabQ.cropId=this.value; renderHisabMenuSheet()" class="w-full bg-canvas border border-line rounded-xl px-3 py-2.5 text-xs font-extrabold text-ink">
+                ${state.crops.map(c => {
+                  const p = getPlot(c.plotId);
+                  return `<option value="${c.id}" ${hisabQ.cropId === c.id ? 'selected' : ''}>${p ? p.name : ''} · ${c.name} (${c.status === 'growing' ? 'Khet Mein' : c.status === 'stock' ? 'Stock' : 'Final'})</option>`;
+                }).join('')}
+              </select>
+            </div>
+          `;
           const plot = getPlot(crop.plotId);
           const lagat = cropLagat(crop.id);
           const bg = plot ? areaToBigha(plot.area, plot.unit) : (crop.area || 1);
@@ -952,7 +1080,6 @@
         }
       }
 
-      // Q3: CATEGORY-WISE KHARCH
       else if (hisabQ.type === 'cat_spend') {
         const cat = getCat(hisabQ.catId) || state.categories[0];
         if (cat) hisabQ.catId = cat.id;
@@ -1009,7 +1136,6 @@
         }
       }
 
-      // Q4: PICHHLA RATE KYA LAGA THA? (TRACTOR / KHAD / DAWAI)
       else if (hisabQ.type === 'last_rate') {
         const allSubs = getAllSubs();
         const activeSub = allSubs.find(s => s.id === hisabQ.subId) || allSubs[0];
@@ -1031,16 +1157,14 @@
           const latest = matches.find(e => e.rate > 0);
           answerHtml = `
             <div class="rounded-2xl border border-blue-200 bg-blue-50/70 p-3.5 space-y-3">
-              <div class="flex items-start justify-between gap-2">
-                <div>
-                  <p class="text-[11px] font-bold text-blue-900">${activeSub.name} — Aakhiri Rate</p>
-                  <p class="text-xl font-extrabold text-blue-950 tabular mt-0.5">
-                    ${latest ? `${fmtINR(latest.rate)} / ${latest.uom}` : 'Rate record nahi'}
-                  </p>
-                  <p class="text-[10.5px] font-semibold text-blue-800 mt-0.5">
-                    Kul: ${totalQty ? totalQty + ' ' + activeSub.uom + ' · ' : ''}${fmtINR(totalAmt)} (${matches.length} baar)
-                  </p>
-                </div>
+              <div>
+                <p class="text-[11px] font-bold text-blue-900">${activeSub.name} — Aakhiri Rate</p>
+                <p class="text-xl font-extrabold text-blue-950 tabular mt-0.5">
+                  ${latest ? `${fmtINR(latest.rate)} / ${latest.uom}` : 'Abhi koi rate darj nahi'}
+                </p>
+                <p class="text-[10.5px] font-semibold text-blue-800 mt-0.5">
+                  Kul: ${totalQty ? totalQty + ' ' + activeSub.uom + ' · ' : ''}${fmtINR(totalAmt)} (${matches.length} baar)
+                </p>
               </div>
               <div class="space-y-1.5">
                 ${matches.slice(0, 6).map(e => {
@@ -1065,22 +1189,23 @@
         }
       }
 
-      // Q5: STOCK, MUNAFA & BREAK-EVEN BHAV
       else if (hisabQ.type === 'stock_be') {
-        const crop = getCrop(hisabQ.stockCropId) || state.crops.find(c => c.status === 'stock') || state.crops[0];
-        if (crop) hisabQ.stockCropId = crop.id;
-        pickerHtml = `
-          <div>
-            <label class="block text-[11px] font-extrabold text-sub mb-1">Fasal Chunein</label>
-            <select onchange="hisabQ.stockCropId=this.value; renderHisabMenuSheet()" class="w-full bg-canvas border border-line rounded-xl px-3 py-2.5 text-xs font-extrabold text-ink">
-              ${state.crops.map(c => {
-                const p = getPlot(c.plotId);
-                return `<option value="${c.id}" ${hisabQ.stockCropId === c.id ? 'selected' : ''}>${c.name} (${p ? p.name : ''} · ${c.status === 'stock' ? 'Stock' : c.status === 'final' ? 'Final' : 'Khet Mein'})</option>`;
-              }).join('')}
-            </select>
-          </div>
-        `;
-        if (crop) {
+        if (!state.crops.length) {
+          answerHtml = `<div class="rounded-2xl border border-line bg-canvas/55 p-4 text-center text-xs font-bold text-sub">Abhi koi fasal nahi hai.</div>`;
+        } else {
+          const crop = getCrop(hisabQ.stockCropId) || state.crops.find(c => c.status === 'stock') || state.crops[0];
+          hisabQ.stockCropId = crop.id;
+          pickerHtml = `
+            <div>
+              <label class="block text-[11px] font-extrabold text-sub mb-1">Fasal Chunein</label>
+              <select onchange="hisabQ.stockCropId=this.value; renderHisabMenuSheet()" class="w-full bg-canvas border border-line rounded-xl px-3 py-2.5 text-xs font-extrabold text-ink">
+                ${state.crops.map(c => {
+                  const p = getPlot(c.plotId);
+                  return `<option value="${c.id}" ${hisabQ.stockCropId === c.id ? 'selected' : ''}>${c.name} (${p ? p.name : ''} · ${c.status === 'stock' ? 'Stock' : c.status === 'final' ? 'Final' : 'Khet Mein'})</option>`;
+                }).join('')}
+              </select>
+            </div>
+          `;
           const lagat = cropLagat(crop.id);
           const rev = cropSalesRev(crop);
           const net = rev - lagat;
@@ -1113,17 +1238,14 @@
         }
       }
 
-      // Q6: BILL / PARCHI NUMBER SE KHOJEIN
       else if (hisabQ.type === 'bill_lookup') {
         const billExps = state.expenses.filter(e => e.billNo && e.billNo.trim() !== '');
         const q = (hisabQ.billQuery || '').trim().toLowerCase();
-        const found = q
-          ? billExps.filter(e => e.billNo.toLowerCase().includes(q))
-          : billExps.slice(0, 8);
+        const found = q ? billExps.filter(e => e.billNo.toLowerCase().includes(q)) : billExps.slice(0, 8);
         pickerHtml = `
           <div>
-            <label class="block text-[11px] font-extrabold text-sub mb-1">Bill / Parchi No. Likhein ya Chunein</label>
-            <input type="text" value="${hisabQ.billQuery}" oninput="hisabQ.billQuery=this.value; renderHisabMenuSheet()" placeholder="Jaise: KK-408 ya RT-112" class="w-full bg-canvas border border-line rounded-xl px-3 py-2 text-xs font-extrabold uppercase text-ink">
+            <label class="block text-[11px] font-extrabold text-sub mb-1">Bill / Parchi No. Likhein</label>
+            <input type="text" value="${hisabQ.billQuery}" oninput="hisabQ.billQuery=this.value; renderHisabMenuSheet()" placeholder="Bill No. search karein" class="w-full bg-canvas border border-line rounded-xl px-3 py-2 text-xs font-extrabold uppercase text-ink">
           </div>
         `;
         answerHtml = `
@@ -1148,25 +1270,24 @@
                   </div>
                 </div>
               `;
-            }).join('') || '<p class="text-xs font-bold text-mute text-center py-3">Is bill number se koi entry nahi mili</p>'}
+            }).join('') || '<p class="text-xs font-bold text-mute text-center py-3">Koi bill number entry nahi mili</p>'}
           </div>
         `;
       }
 
-      // Q7: 7 / 15 / 30 DIN KA KHARCH
       else if (hisabQ.type === 'period_sum') {
         const periods = [
-          { d: 7, label: 'Pichhle 7 Din' },
-          { d: 15, label: 'Pichhle 15 Din' },
-          { d: 30, label: 'Pichhle 30 Din' },
-          { d: 365, label: 'Poora Season' }
+          { d: 7, label: '7 Din' },
+          { d: 15, label: '15 Din' },
+          { d: 30, label: '30 Din' },
+          { d: 365, label: 'Season' }
         ];
         pickerHtml = `
           <div class="grid grid-cols-4 gap-1.5">
             ${periods.map(p => `
               <button type="button" onclick="hisabQ.days=${p.d}; renderHisabMenuSheet()"
                 class="py-2 rounded-xl text-[10.5px] font-extrabold border transition ${hisabQ.days === p.d ? 'bg-[#0A3628] text-white border-[#0A3628]' : 'bg-canvas text-sub border-line'}">
-                ${p.label.replace('Pichhle ', '')}
+                ${p.label}
               </button>
             `).join('')}
           </div>
@@ -1196,35 +1317,38 @@
         `;
       }
 
-      // Q8: KIS KHET MEIN SABSE ZYADA KHARCH?
       else if (hisabQ.type === 'khet_rank') {
-        const ranked = state.plots.map((p, idx) => {
-          const cids = state.crops.filter(c => c.plotId === p.id).map(c => c.id);
-          const amt = state.expenses.filter(e => cids.includes(e.cropId)).reduce((s, e) => s + Number(e.amount), 0);
-          const bg = areaToBigha(p.area, p.unit) || 1;
-          return { p, theme: getKhetTheme(p, idx), amt, perBg: Math.round(amt / bg) };
-        }).sort((a, b) => b.amt - a.amt);
+        if (!state.plots.length) {
+          answerHtml = `<div class="rounded-2xl border border-line bg-canvas/55 p-4 text-center text-xs font-bold text-sub">Abhi koi khet add nahi hai.</div>`;
+        } else {
+          const ranked = state.plots.map((p, idx) => {
+            const cids = state.crops.filter(c => c.plotId === p.id).map(c => c.id);
+            const amt = state.expenses.filter(e => cids.includes(e.cropId)).reduce((s, e) => s + Number(e.amount), 0);
+            const bg = areaToBigha(p.area, p.unit) || 1;
+            return { p, theme: getKhetTheme(p, idx), amt, perBg: Math.round(amt / bg) };
+          }).sort((a, b) => b.amt - a.amt);
 
-        answerHtml = `
-          <div class="rounded-2xl border border-line bg-canvas/55 p-3.5 space-y-2">
-            <p class="text-[11px] font-extrabold text-sub">Sabse Zyada Kharch se Kam (Khet-wise)</p>
-            ${ranked.map((r, i) => `
-              <div class="bg-white rounded-xl px-3 py-2.5 border border-line/80 flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2 min-w-0">
-                  <span class="w-5 h-5 rounded-full text-[10px] font-extrabold text-white flex items-center justify-center shrink-0" style="background:${r.theme.accent}">${i + 1}</span>
-                  <div class="min-w-0">
-                    <p class="text-xs font-extrabold text-ink truncate">${r.p.name}</p>
-                    <p class="text-[10px] font-semibold text-sub">${fmtAreaDual(r.p.area, r.p.unit)}</p>
+          answerHtml = `
+            <div class="rounded-2xl border border-line bg-canvas/55 p-3.5 space-y-2">
+              <p class="text-[11px] font-extrabold text-sub">Sabse Zyada Kharch se Kam (Khet-wise)</p>
+              ${ranked.map((r, i) => `
+                <div class="bg-white rounded-xl px-3 py-2.5 border border-line/80 flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="w-5 h-5 rounded-full text-[10px] font-extrabold text-white flex items-center justify-center shrink-0" style="background:${r.theme.accent}">${i + 1}</span>
+                    <div class="min-w-0">
+                      <p class="text-xs font-extrabold text-ink truncate">${r.p.name}</p>
+                      <p class="text-[10px] font-semibold text-sub">${fmtAreaDual(r.p.area, r.p.unit)}</p>
+                    </div>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <p class="text-xs font-extrabold text-ink tabular">${fmtINR(r.amt)}</p>
+                    <p class="text-[10px] font-bold text-emerald-700 tabular">${fmtINR(r.perBg)} / Bg</p>
                   </div>
                 </div>
-                <div class="text-right shrink-0">
-                  <p class="text-xs font-extrabold text-ink tabular">${fmtINR(r.amt)}</p>
-                  <p class="text-[10px] font-bold text-emerald-700 tabular">${fmtINR(r.perBg)} / Bg</p>
-                </div>
-              </div>
-            `).join('')}
-          </div>
-        `;
+              `).join('')}
+            </div>
+          `;
+        }
       }
 
       const html = `
@@ -1262,7 +1386,7 @@
       const pendingUdhaar = totalPendingUdhaar();
 
       const paidExp = state.expenses.filter(e => e.status !== 'udhaar').reduce((s, e) => s + Number(e.amount), 0);
-      const cashPct = totalLagat > 0 ? Math.round((paidExp / totalLagat) * 100) : 100;
+      const cashPct = totalLagat > 0 ? Math.round((paidExp / totalLagat) * 100) : 0;
       const udhaarPct = totalLagat > 0 ? (100 - cashPct) : 0;
 
       document.getElementById('hero-lagat').textContent = fmtINR(totalLagat);
@@ -1288,7 +1412,7 @@
       titleEl.textContent = `Mere Khet (${state.plots.length})`;
       totalAreaEl.textContent = state.plots.length
         ? `${totalBigha} Bigha · ${totalAcre} Acre (1 Ac = 1.5 Bg)`
-        : 'Koi khet nahi — + Khet se jodein';
+        : 'Shuruat karein: apna pehla khet jodein';
 
       if (clearBtn) clearBtn.classList.toggle('hidden', !selectedPlotId);
 
@@ -1299,9 +1423,20 @@
 
       if (!state.plots.length) {
         grid.innerHTML = `
-          <div class="col-span-2 bg-card border border-dashed border-line rounded-2xl p-5 text-center space-y-2">
-            <p class="text-xs font-bold text-sub">Abhi koi khet add nahi hai</p>
-            <button onclick="openAddKhetSheet()" class="px-4 py-2 rounded-xl bg-[#0A3628] text-white text-xs font-extrabold">+ Pehla Khet Jodein</button>
+          <div class="col-span-2 bg-card border-2 border-dashed border-line rounded-2xl p-5 text-center space-y-3 shadow-card">
+            <div class="w-11 h-11 rounded-2xl bg-emerald-100 text-[#0A3628] mx-auto flex items-center justify-center">
+              <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M7 20h10"/><path d="M12 20V10"/><path d="M12 14c-3.5 0-6-2.5-6-6 3.5 0 6 2.5 6 6Z"/><path d="M12 11c3.5 0 6-2.5 6-6-3.5 0-6 2.5-6 6Z"/>
+              </svg>
+            </div>
+            <div>
+              <p class="text-sm font-extrabold text-ink">Aapka Khata Bilkul Fresh Hai</p>
+              <p class="text-[11px] font-semibold text-sub mt-0.5">Apne khet add karein ya purana backup restore karein</p>
+            </div>
+            <div class="flex items-center justify-center gap-2">
+              <button onclick="openAddKhetSheet()" class="px-4 py-2 rounded-xl bg-[#0A3628] text-white text-xs font-extrabold shadow-sm">+ Pehla Khet Jodein</button>
+              <button onclick="openSettingsSheet('data')" class="px-3 py-2 rounded-xl bg-canvas border border-line text-ink text-xs font-extrabold">Restore</button>
+            </div>
           </div>
         `;
       } else {
@@ -1350,7 +1485,7 @@
           } else {
             midLine = `<p class="text-[10.5px] font-bold mt-1" style="color:${theme.text}">Khali Khet</p>`;
             amtLine = `<p class="text-[12px] font-extrabold leading-none" style="color:${theme.accent}">+ Fasal Boyein</p>`;
-            subMeta = `<span class="text-[9.5px] font-bold text-mute">Ready</span>`;
+            subMeta = `<span class="text-[9.5px] font-bold text-mute">Tap karein</span>`;
             barHtml = `<div class="h-1 rounded-full bg-black/10 mt-1.5"></div>`;
           }
 
@@ -1502,8 +1637,9 @@
 
       if (!list.length) {
         feed.innerHTML = `
-          <div class="bg-card border border-line rounded-2xl p-6 text-center">
-            <p class="text-xs font-bold text-sub">Is khet mein abhi koi kharch darj nahi hai</p>
+          <div class="bg-card border border-line rounded-2xl p-5 text-center">
+            <p class="text-xs font-bold text-sub">Abhi koi kharch darj nahi hai</p>
+            <p class="text-[11px] font-medium text-mute mt-0.5">${state.plots.length ? 'Khet par tap karke fasal boyein aur kharch likhein' : 'Pehle upar + Khet se apna khet jodein'}</p>
           </div>
         `;
         return;
@@ -1766,45 +1902,47 @@
                     <span class="font-extrabold text-sub tabular shrink-0">${pct}%</span>
                   </div>
                 `;
-              }).join('') || '<p class="text-xs font-bold text-mute">Koi kharch nahi</p>'}
+              }).join('') || '<p class="text-xs font-bold text-mute">Abhi koi kharch nahi</p>'}
             </div>
           </div>
 
-          <div class="space-y-1.5 pt-2 border-t border-line">
-            ${sortedCats.map(item => {
-              const pct = total > 0 ? Math.round((item.amount / total) * 100) : 0;
-              const isExp = expandedReportCatId === item.cat.id;
-              const subMap = {};
-              filtered.filter(e => e.catId === item.cat.id).forEach(e => {
-                const sObj = getSub(item.cat.id, e.subId);
-                const sName = sObj ? sObj.name : item.cat.name;
-                subMap[sName] = (subMap[sName] || 0) + Number(e.amount);
-              });
-              return `
-                <div class="rounded-xl border border-line/80 overflow-hidden bg-white">
-                  <button onclick="expandedReportCatId = (expandedReportCatId === '${item.cat.id}') ? null : '${item.cat.id}'; renderReportTab()"
-                    class="w-full px-3 py-2 flex items-center justify-between gap-2 text-left">
-                    <div class="flex items-center gap-2 min-w-0">
-                      <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${item.cat.color}"></span>
-                      <span class="text-xs font-extrabold text-ink truncate">${item.cat.name}</span>
-                      <span class="text-[10px] font-bold text-mute">${pct}%</span>
-                    </div>
-                    <span class="text-xs font-extrabold text-ink tabular shrink-0">${fmtINR(item.amount)} ${isExp ? '▴' : '▾'}</span>
-                  </button>
-                  ${isExp ? `
-                    <div class="px-3 pb-2.5 pt-1 bg-canvas/45 border-t border-line/60 space-y-1">
-                      ${Object.entries(subMap).sort((a,b) => b[1]-a[1]).map(([sn, sa]) => `
-                        <div class="flex justify-between text-[11px] font-bold text-sub">
-                          <span>• ${sn}</span>
-                          <span class="tabular text-ink">${fmtINR(sa)}</span>
-                        </div>
-                      `).join('')}
-                    </div>
-                  ` : ''}
-                </div>
-              `;
-            }).join('')}
-          </div>
+          ${sortedCats.length ? `
+            <div class="space-y-1.5 pt-2 border-t border-line">
+              ${sortedCats.map(item => {
+                const pct = total > 0 ? Math.round((item.amount / total) * 100) : 0;
+                const isExp = expandedReportCatId === item.cat.id;
+                const subMap = {};
+                filtered.filter(e => e.catId === item.cat.id).forEach(e => {
+                  const sObj = getSub(item.cat.id, e.subId);
+                  const sName = sObj ? sObj.name : item.cat.name;
+                  subMap[sName] = (subMap[sName] || 0) + Number(e.amount);
+                });
+                return `
+                  <div class="rounded-xl border border-line/80 overflow-hidden bg-white">
+                    <button onclick="expandedReportCatId = (expandedReportCatId === '${item.cat.id}') ? null : '${item.cat.id}'; renderReportTab()"
+                      class="w-full px-3 py-2 flex items-center justify-between gap-2 text-left">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${item.cat.color}"></span>
+                        <span class="text-xs font-extrabold text-ink truncate">${item.cat.name}</span>
+                        <span class="text-[10px] font-bold text-mute">${pct}%</span>
+                      </div>
+                      <span class="text-xs font-extrabold text-ink tabular shrink-0">${fmtINR(item.amount)} ${isExp ? '▴' : '▾'}</span>
+                    </button>
+                    ${isExp ? `
+                      <div class="px-3 pb-2.5 pt-1 bg-canvas/45 border-t border-line/60 space-y-1">
+                        ${Object.entries(subMap).sort((a,b) => b[1]-a[1]).map(([sn, sa]) => `
+                          <div class="flex justify-between text-[11px] font-bold text-sub">
+                            <span>• ${sn}</span>
+                            <span class="tabular text-ink">${fmtINR(sa)}</span>
+                          </div>
+                        `).join('')}
+                      </div>
+                    ` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : ''}
         </div>
       `;
 
@@ -1823,7 +1961,7 @@
           <span class="text-[10px] font-bold text-mute">1 Ac = 1.5 Bg</span>
         </div>
         <div class="space-y-2.5">
-          ${plotStats.map(x => `
+          ${plotStats.length ? plotStats.map(x => `
             <div class="space-y-1">
               <div class="flex items-center justify-between text-xs">
                 <span class="font-extrabold text-ink">${x.p.name} <span class="font-semibold text-mute">(${x.p.area} ${x.p.unit})</span></span>
@@ -1837,17 +1975,17 @@
                 <span>${fmtINR(x.perAc)} / Acre</span>
               </div>
             </div>
-          `).join('')}
+          `).join('') : '<p class="text-xs font-bold text-mute text-center py-2">Khet add karne par tulna dikhegi</p>'}
         </div>
       `;
 
       catMgrEl.innerHTML = `
-        <div class="flex items-center justify-between">
+        <div class="flex items-center justify-between gap-2">
           <div>
-            <h3 class="text-xs font-extrabold uppercase tracking-wider text-sub">Khet & Categories Manage</h3>
-            <p class="text-[11px] font-semibold text-mute mt-0.5">Custom category, UOM aur Khet Master</p>
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-sub">Backup, Restore & Reset</h3>
+            <p class="text-[11px] font-semibold text-mute mt-0.5">Data safe rakhein ya poora DB reset karein</p>
           </div>
-          <button onclick="openSettingsSheet('categories')" class="px-3 py-1.5 rounded-xl bg-[#0A3628] text-white text-xs font-extrabold">Manage</button>
+          <button onclick="openSettingsSheet('data')" class="px-3 py-1.5 rounded-xl bg-[#0A3628] text-white text-xs font-extrabold shrink-0">Open</button>
         </div>
       `;
     }
@@ -1874,7 +2012,7 @@
 
       const parties = state.parties.filter(p => udhaarRoleFilter === 'all' || p.role === udhaarRoleFilter);
       if (!parties.length) {
-        listEl.innerHTML = `<div class="bg-card border border-line rounded-2xl p-5 text-center text-xs font-bold text-sub">Is category mein koi malik nahi</div>`;
+        listEl.innerHTML = `<div class="bg-card border border-line rounded-2xl p-5 text-center text-xs font-bold text-sub">Abhi koi Malik / Dukandar add nahi hai. Upar "+ Naya Malik" se jodein.</div>`;
         return;
       }
 
@@ -2005,13 +2143,19 @@
     function closeSheet() {
       document.getElementById('sheet-backdrop').classList.add('hidden');
       confirmDeleteKey = null;
+      pendingRestoreData = null;
     }
 
-    // 1. KHARCH ADD / EDIT SHEET (CLEAN, WITH BILL NO & DUPLICATE ALERT)
+    // 1. KHARCH ADD / EDIT SHEET
     function openKharchSheet(preCropId = null, editExpId = null) {
+      if (!state.plots.length) {
+        showToast('Pehle apna pehla Khet jodein');
+        openAddKhetSheet();
+        return;
+      }
       const openCrops = state.crops.filter(c => c.status === 'growing' || c.status === 'stock');
       if (!openCrops.length) {
-        showToast('Pehle kisi khet mein fasal boyein');
+        showToast('Pehle kisi khet par tap karke Fasal boyein');
         return;
       }
 
@@ -2212,7 +2356,7 @@
           <div class="grid grid-cols-2 gap-2">
             <div>
               <label class="block text-[11px] font-extrabold text-sub mb-1">Bill / Parchi No.</label>
-              <input type="text" value="${kharchForm.billNo}" oninput="kharchForm.billNo=this.value" placeholder="Jaise: KK-418" class="w-full bg-canvas border border-line rounded-xl px-2.5 py-2 text-xs font-extrabold uppercase">
+              <input type="text" value="${kharchForm.billNo}" oninput="kharchForm.billNo=this.value" placeholder="Optional" class="w-full bg-canvas border border-line rounded-xl px-2.5 py-2 text-xs font-extrabold uppercase">
             </div>
             <div>
               <label class="block text-[11px] font-extrabold text-sub mb-1">Tarikh</label>
@@ -2393,13 +2537,13 @@
         <form onsubmit="submitKhetForm(event, '${plotId || ''}')" class="space-y-3.5">
           <div>
             <label class="block text-[11px] font-extrabold text-sub mb-1">Khet ka Naam</label>
-            <input type="text" id="km-name" required value="${initName}" placeholder="Jaise: Pipal Wala Khet" class="w-full bg-canvas border border-line rounded-xl px-3 py-2.5 text-sm font-bold text-ink">
+            <input type="text" id="km-name" required value="${initName}" placeholder="Jaise: Bada Khet, Nahar Wala" class="w-full bg-canvas border border-line rounded-xl px-3 py-2.5 text-sm font-bold text-ink">
           </div>
 
           <div class="grid grid-cols-2 gap-2">
             <div>
               <label class="block text-[11px] font-extrabold text-sub mb-1">Rakba (Area)</label>
-              <input type="number" step="0.1" min="0.1" id="km-area" required value="${initArea}" oninput="updateKhetAreaConv()" placeholder="Jaise: 3" class="w-full bg-canvas border border-line rounded-xl px-3 py-2.5 text-sm font-extrabold tabular">
+              <input type="number" step="0.1" min="0.1" id="km-area" required value="${initArea}" oninput="updateKhetAreaConv()" placeholder="Jaise: 4" class="w-full bg-canvas border border-line rounded-xl px-3 py-2.5 text-sm font-extrabold tabular">
             </div>
             <div>
               <label class="block text-[11px] font-extrabold text-sub mb-1">Ikai (1 Ac = 1.5 Bg)</label>
@@ -2539,7 +2683,7 @@
           </div>
           <div>
             <label class="block text-[11px] font-extrabold text-sub mb-1">Fasal ka Naam</label>
-            <input type="text" id="sw-name" required placeholder="Jaise: Moong, Soyabean, Gehu" class="w-full bg-canvas border border-line rounded-xl px-3 py-2.5 text-sm font-bold">
+            <input type="text" id="sw-name" required placeholder="Jaise: Chana, Gehu, Soyabean, Pyaz" class="w-full bg-canvas border border-line rounded-xl px-3 py-2.5 text-sm font-bold">
           </div>
           <div class="grid grid-cols-2 gap-2">
             <div>
@@ -2579,7 +2723,7 @@
       showToast(`${plot.name} mein ${name} boya gaya`);
     }
 
-    // 5. MANDI BIKRI SHEET (WITH PARCHI / BILL NO)
+    // 5. MANDI BIKRI SHEET
     function openBikriSheet(cropId) {
       const crop = getCrop(cropId);
       if (!crop) return;
@@ -2606,7 +2750,7 @@
           <div class="grid grid-cols-2 gap-2">
             <div>
               <label class="block text-[11px] font-extrabold text-sub mb-1">Mandi Parchi / Bill No.</label>
-              <input type="text" id="bk-bill" placeholder="Jaise: MP-712" class="w-full bg-canvas border border-line rounded-xl px-2.5 py-2 text-xs font-extrabold uppercase">
+              <input type="text" id="bk-bill" placeholder="Optional" class="w-full bg-canvas border border-line rounded-xl px-2.5 py-2 text-xs font-extrabold uppercase">
             </div>
             <div>
               <label class="block text-[11px] font-extrabold text-sub mb-1">Tarikh</label>
@@ -2650,10 +2794,10 @@
       showToast(`${qty} Qtl bikri (${fmtINR(total)}) save ho gayi`);
     }
 
-    // 6. SETTINGS SHEET (KHET MASTER + CATEGORIES MASTER)
+    // 6. SETTINGS SHEET (KHET MASTER + CATEGORIES + BACKUP / RESTORE / FULL DB RESET)
     function openSettingsSheet(tab = 'khet') {
       settingsTab = tab;
-      const isResetConf = confirmDeleteKey === 'reset:demo';
+      const isClearConf = confirmDeleteKey === 'clear:txns';
 
       const khetTabHtml = `
         <div class="space-y-2.5">
@@ -2683,14 +2827,7 @@
                 </div>
               </div>
             `;
-          }).join('') || '<p class="text-xs font-bold text-mute text-center py-4">Koi khet nahi hai</p>'}
-
-          <div class="pt-3 border-t border-line">
-            <button onclick="requestConfirm('reset:demo', () => resetDemoData())"
-              class="w-full py-2.5 rounded-xl text-xs font-extrabold border transition ${isResetConf ? 'bg-rose-600 text-white border-rose-600' : 'bg-canvas text-sub border-line'}">
-              ${isResetConf ? 'Pakka Demo Data Reset Karein?' : 'Demo Data Reset Karein'}
-            </button>
-          </div>
+          }).join('') || '<p class="text-xs font-bold text-mute text-center py-6">Abhi koi khet add nahi hai</p>'}
         </div>
       `;
 
@@ -2729,16 +2866,88 @@
         </div>
       `;
 
-      const html = `
+      const dataTabHtml = `
         <div class="space-y-3.5">
-          <div class="grid grid-cols-2 gap-1.5 bg-canvas p-1 rounded-xl border border-line">
-            <button onclick="openSettingsSheet('khet')" class="py-1.5 rounded-lg text-xs font-extrabold transition ${settingsTab === 'khet' ? 'bg-[#0A3628] text-white shadow-sm' : 'text-sub'}">Khet Master</button>
-            <button onclick="openSettingsSheet('categories')" class="py-1.5 rounded-lg text-xs font-extrabold transition ${settingsTab === 'categories' ? 'bg-[#0A3628] text-white shadow-sm' : 'text-sub'}">Categories</button>
+          <!-- Current DB Summary -->
+          <div class="grid grid-cols-4 gap-1.5 bg-canvas/75 border border-line rounded-2xl p-2.5 text-center">
+            <div><p class="text-[9.5px] font-bold text-mute">Khet</p><p class="text-sm font-extrabold text-ink tabular">${state.plots.length}</p></div>
+            <div><p class="text-[9.5px] font-bold text-mute">Faslein</p><p class="text-sm font-extrabold text-ink tabular">${state.crops.length}</p></div>
+            <div><p class="text-[9.5px] font-bold text-mute">Kharch</p><p class="text-sm font-extrabold text-ink tabular">${state.expenses.length}</p></div>
+            <div><p class="text-[9.5px] font-bold text-mute">Malik</p><p class="text-sm font-extrabold text-ink tabular">${state.parties.length}</p></div>
           </div>
-          ${settingsTab === 'khet' ? khetTabHtml : catTabHtml}
+
+          <!-- BACKUP SECTION -->
+          <div class="bg-emerald-50/75 border border-emerald-200 rounded-2xl p-3.5 space-y-2.5">
+            <div>
+              <p class="text-xs font-extrabold text-emerald-950">1. Full Backup Banayein</p>
+              <p class="text-[10.5px] font-semibold text-emerald-800 mt-0.5">Khet, Faslein, Kharch, Bikri, Udhaar aur Custom Categories ek file mein save karein</p>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="downloadBackupJSON()" class="py-2.5 px-3 rounded-xl bg-[#0A3628] text-white text-xs font-extrabold shadow-sm">Download (.json)</button>
+              <button type="button" onclick="copyBackupText()" class="py-2.5 px-3 rounded-xl bg-white border border-emerald-300 text-emerald-900 text-xs font-extrabold">Copy JSON</button>
+            </div>
+          </div>
+
+          <!-- RESTORE SECTION -->
+          <div class="bg-blue-50/70 border border-blue-200 rounded-2xl p-3.5 space-y-2.5">
+            <div>
+              <p class="text-xs font-extrabold text-blue-950">2. Backup Restore Karein</p>
+              <p class="text-[10.5px] font-semibold text-blue-800 mt-0.5">Purani .json backup file chunein ya copy kiya hua JSON paste karein</p>
+            </div>
+            <button type="button" onclick="triggerRestoreFilePicker()" class="w-full py-2.5 rounded-xl bg-blue-700 text-white text-xs font-extrabold shadow-sm">Backup File Chunein (.json)</button>
+            <div class="space-y-1.5">
+              <textarea id="paste-backup-box" rows="2" placeholder="Ya yahan Backup JSON paste karein..." class="w-full bg-white border border-blue-200 rounded-xl px-2.5 py-2 text-[11px] font-mono text-ink"></textarea>
+              <button type="button" onclick="parsePastedBackup()" class="w-full py-2 rounded-xl bg-white border border-blue-300 text-blue-900 text-xs font-extrabold">Paste JSON Check Karein</button>
+            </div>
+
+            ${pendingRestoreData ? `
+              <div class="bg-white border-2 border-blue-500 rounded-xl p-3 space-y-2 fade-in">
+                <p class="text-xs font-extrabold text-blue-950">Restore Ready — Data Preview:</p>
+                <p class="text-[11px] font-bold text-sub tabular">
+                  ${pendingRestoreData.plots.length} Khet · ${pendingRestoreData.crops.length} Faslein · ${pendingRestoreData.expenses.length} Kharch · ${pendingRestoreData.parties.length} Malik
+                </p>
+                <div class="grid grid-cols-2 gap-2">
+                  <button type="button" onclick="pendingRestoreData=null; openSettingsSheet('data')" class="py-2 rounded-xl bg-canvas text-sub text-xs font-extrabold">Cancel</button>
+                  <button type="button" onclick="confirmApplyRestore()" class="py-2 rounded-xl bg-emerald-700 text-white text-xs font-extrabold">Pakka Restore Karein</button>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+
+          <!-- FULL DB RESET (DANGER ZONE) -->
+          <div class="bg-rose-50/75 border border-rose-200 rounded-2xl p-3.5 space-y-3">
+            <div>
+              <p class="text-xs font-extrabold text-rose-900">3. Full Database Reset</p>
+              <p class="text-[10.5px] font-semibold text-rose-700 mt-0.5">Reset karne se pehle upar se Backup zaroor download kar lein</p>
+            </div>
+
+            <button type="button" onclick="requestConfirm('clear:txns', () => clearTransactionsOnly())"
+              class="w-full py-2 rounded-xl text-xs font-extrabold border transition ${isClearConf ? 'bg-amber-600 text-white border-amber-600' : 'bg-white text-amber-900 border-amber-300'}">
+              ${isClearConf ? 'Pakka? Sab Fasal & Kharch Hatayein' : 'Sirf Fasal & Kharch Clear Karein (Khet Safe)'}
+            </button>
+
+            <div class="pt-2 border-t border-rose-200 space-y-2">
+              <label class="block text-[10.5px] font-extrabold text-rose-900">Sab kuch (Khet, Fasal, Kharch, Malik) delete karne ke liye neeche <span class="underline">RESET</span> likhein:</label>
+              <div class="flex gap-1.5">
+                <input type="text" id="full-reset-confirm-input" placeholder="RESET likhein" class="flex-1 bg-white border border-rose-300 rounded-xl px-3 py-2 text-xs font-extrabold uppercase text-rose-900">
+                <button type="button" onclick="executeFullDbReset()" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shrink-0">Full Reset</button>
+              </div>
+            </div>
+          </div>
         </div>
       `;
-      openSheet('Khet & Category Master', html);
+
+      const html = `
+        <div class="space-y-3.5">
+          <div class="grid grid-cols-3 gap-1 bg-canvas p-1 rounded-xl border border-line">
+            <button onclick="openSettingsSheet('khet')" class="py-1.5 rounded-lg text-[11px] font-extrabold transition ${settingsTab === 'khet' ? 'bg-[#0A3628] text-white shadow-sm' : 'text-sub'}">Khet Master</button>
+            <button onclick="openSettingsSheet('categories')" class="py-1.5 rounded-lg text-[11px] font-extrabold transition ${settingsTab === 'categories' ? 'bg-[#0A3628] text-white shadow-sm' : 'text-sub'}">Categories</button>
+            <button onclick="openSettingsSheet('data')" class="py-1.5 rounded-lg text-[11px] font-extrabold transition ${settingsTab === 'data' ? 'bg-[#0A3628] text-white shadow-sm' : 'text-sub'}">Backup & Reset</button>
+          </div>
+          ${settingsTab === 'khet' ? khetTabHtml : settingsTab === 'categories' ? catTabHtml : dataTabHtml}
+        </div>
+      `;
+      openSheet('Master, Backup & Reset', html);
     }
 
     function toggleCatHidden(catId) {
