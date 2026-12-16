@@ -207,7 +207,7 @@
 
       <!-- ==================== TAB 2: STOCK, GODOWN, COLD STORAGE & WAREHOUSE ==================== -->
       <section id="tab-stock" class="hidden">
-        <div class="text-white px-4 pt-4 pb-4 rounded-b-[24px] shadow-md" style="background: linear-gradient(135deg, #0C3629 0%, #165640 100%);">
+        <div class="sticky top-0 z-10 text-white px-4 pt-4 pb-3.5 rounded-b-[24px] shadow-md" style="background: linear-gradient(135deg, #0C3629 0%, #165640 100%);">
           <div class="flex items-center justify-between gap-2 mb-3">
             <div>
               <h2 class="text-base font-extrabold leading-tight">Stock, Cold Storage & WH</h2>
@@ -224,7 +224,7 @@
           <!-- 2-Section Filter Pills -->
           <div id="stock-section-pills" class="flex items-center gap-1.5 mt-2.5 overflow-x-auto no-scrollbar"></div>
         </div>
-        <div id="stock-list" class="px-3.5 pt-3.5 space-y-4"></div>
+        <div id="stock-list" class="px-3.5 pt-3 pb-4 space-y-3"></div>
       </section>
 
       <!-- ==================== TAB 3: REPORT ==================== -->
@@ -638,6 +638,7 @@
     let settingsTab = 'khet';
     let stockSubTab = 'stock';      // 'stock' | 'final'
     let stockSectionFilter = 'all'; // 'all' | 'khet' | 'old'
+    let expandedStockIds = {};      // Collapsible stock cards state
     let reportFilter = 'all';
     let udhaarRoleFilter = 'all';
     let expandedPartyId = null;
@@ -1191,6 +1192,21 @@
       expandedExpId = (expandedExpId === id) ? null : id;
       confirmDeleteKey = null;
       renderDailyFeed();
+    }
+
+    function toggleStockCard(cropId) {
+      expandedStockIds[cropId] = !expandedStockIds[cropId];
+      confirmDeleteKey = null;
+      renderStockTab();
+    }
+
+    function toggleAllStockCards(list, expandAll) {
+      list.forEach(c => {
+        if (expandAll) expandedStockIds[c.id] = true;
+        else delete expandedStockIds[c.id];
+      });
+      confirmDeleteKey = null;
+      renderStockTab();
     }
 
     // ==================== ZERO-AI "HISAB PUCHHO" ====================
@@ -2569,9 +2585,12 @@
       if (badgeEl) {
         const gharCnt = activeStocks.filter(c => !isRentedStorageType(c.storageType)).length;
         const gdCnt = activeStocks.filter(c => c.storageType === 'godown').length;
-        const coldCnt = activeStocks.filter(c => c.storageType === 'cold').length;
+        const coldStocks = activeStocks.filter(c => c.storageType === 'cold');
+        const coldCnt = coldStocks.length;
+        const coldQtl = +coldStocks.reduce((s, c) => s + Math.max(0, (Number(c.totalQty) || 0) - (Number(c.soldQty) || 0)), 0).toFixed(2);
         const whCnt = activeStocks.filter(c => c.storageType === 'warehouse').length;
-        badgeEl.textContent = `Ghar:${gharCnt} · Cold:${coldCnt} · Gd:${gdCnt} · WH:${whCnt}${rentPendingTotal > 0 ? ` · Baki ~${fmtINR(rentPendingTotal)}` : ''}`;
+        const coldSummary = coldCnt > 0 ? `Cold:${coldQtl} Qtl` : 'Cold:0';
+        badgeEl.textContent = `Ghar:${gharCnt} · ${coldSummary} · Gd:${gdCnt} · WH:${whCnt}${rentPendingTotal > 0 ? ` · Kiraya Baki ~${fmtINR(rentPendingTotal)}` : ''}`;
       }
 
       if (pillsEl) {
@@ -2604,7 +2623,17 @@
           `;
           return;
         }
-        listEl.innerHTML = finalStocks.map(c => renderStockCard(c, true)).join('');
+        const anyFinalOpen = finalStocks.some(c => expandedStockIds[c.id]);
+        const finalTopBar = `
+          <div class="flex items-center justify-between px-0.5">
+            <span class="text-[11px] font-extrabold text-sub">Card par tap karke detail dekhein</span>
+            <button type="button" onclick="toggleAllStockCards(state.crops.filter(c=>c.status==='final'), ${!anyFinalOpen})"
+              class="px-2.5 py-1 rounded-lg bg-card border border-line text-[10.5px] font-extrabold text-ink">
+              ${anyFinalOpen ? 'Sab Band Karein' : 'Sab Kholein'}
+            </button>
+          </div>
+        `;
+        listEl.innerHTML = finalTopBar + finalStocks.map(c => renderStockCard(c, true)).join('');
         return;
       }
 
@@ -2627,40 +2656,53 @@
         return;
       }
 
-      let html = '';
+      const anyActiveOpen = activeStocks.some(c => expandedStockIds[c.id]);
+      let html = `
+        <div class="bg-card border border-amber-300/90 rounded-2xl px-3 py-2 shadow-card flex items-center justify-between gap-2">
+          <button type="button" onclick="openOldStockSheet()" class="flex items-center gap-2 text-left min-w-0 flex-1">
+            <span class="w-7 h-7 rounded-xl bg-amber-400 text-[#0A3628] flex items-center justify-center font-extrabold text-sm shrink-0">+</span>
+            <div class="min-w-0">
+              <p class="text-xs font-extrabold text-ink truncate">Naya / Purana Stock Jodein</p>
+              <p class="text-[10px] font-semibold text-sub truncate">Ghar · Cold Storage · Godown · Warehouse</p>
+            </div>
+          </button>
+          <button type="button" onclick="toggleAllStockCards(state.crops.filter(c=>c.status==='stock'), ${!anyActiveOpen})"
+            class="px-2.5 py-1.5 rounded-xl bg-canvas border border-line text-[10.5px] font-extrabold text-ink shrink-0">
+            ${anyActiveOpen ? 'Sab Band' : 'Sab Kholein'}
+          </button>
+        </div>
+      `;
+
       if (stockSectionFilter === 'all' || stockSectionFilter === 'khet') {
         html += `
-          <div class="space-y-2.5">
+          <div class="space-y-2">
             <div class="flex items-center justify-between px-0.5">
               <div class="flex items-center gap-1.5">
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span>
                 <h3 class="text-xs font-extrabold uppercase tracking-wider text-sub">Section A: Khet se Aaya Stock (${khetStocks.length})</h3>
               </div>
-              <span class="text-[10px] font-bold text-mute">App se Kati Fasal</span>
+              <span class="text-[10px] font-bold text-mute">Tap karke kholein</span>
             </div>
             ${khetStocks.length
               ? khetStocks.map(c => renderStockCard(c, false)).join('')
-              : `<div class="bg-card/80 border border-line rounded-2xl p-3.5 text-center text-xs font-semibold text-sub">Abhi kisi khet se kati hui fasal stock mein nahi hai.</div>`}
+              : `<div class="bg-card/80 border border-line rounded-2xl p-3 text-center text-xs font-semibold text-sub">Abhi kisi khet se kati hui fasal stock mein nahi hai.</div>`}
           </div>
         `;
       }
 
-      if (stockSectionFilter === 'all' || stockSectionFilter === 'old') {
+      if (stockSectionFilter === 'old' || (stockSectionFilter === 'all' && oldStocks.length > 0)) {
         html += `
-          <div class="space-y-2.5">
+          <div class="space-y-2">
             <div class="flex items-center justify-between px-0.5">
               <div class="flex items-center gap-1.5">
                 <span class="w-2.5 h-2.5 rounded-full bg-amber-600"></span>
                 <h3 class="text-xs font-extrabold uppercase tracking-wider text-sub">Section B: Purana Stock (${oldStocks.length})</h3>
               </div>
-              <button onclick="openOldStockSheet()" class="text-[11px] font-extrabold text-[#0A3628] bg-emerald-100 px-2.5 py-0.5 rounded-full">+ Add</button>
+              <span class="text-[10px] font-bold text-mute">Tap karke kholein</span>
             </div>
             ${oldStocks.length
               ? oldStocks.map(c => renderStockCard(c, false)).join('')
-              : `<div class="bg-card/80 border border-line rounded-2xl p-3.5 text-center space-y-2">
-                  <p class="text-xs font-semibold text-sub">App se pehle ka purana maal (Ghar, Cold Storage, Godown, ya Warehouse) yahan add karein.</p>
-                  <button onclick="openOldStockSheet()" class="px-3 py-1.5 rounded-xl bg-amber-500 text-white text-[11px] font-extrabold">+ Purana Stock Add Karein</button>
-                </div>`}
+              : `<div class="bg-card/80 border border-line rounded-2xl p-3.5 text-center text-xs font-semibold text-sub">Abhi koi Purana Stock darj nahi hai — upar "+" se add karein.</div>`}
           </div>
         `;
       }
@@ -2675,6 +2717,7 @@
       const isGd = crop.storageType === 'godown' && crop.wh;
       const isCold = crop.storageType === 'cold' && crop.wh;
       const isRented = isWh || isGd || isCold;
+      const isExpanded = !!expandedStockIds[crop.id];
       const lagat = cropLagat(crop.id);
       const rev = cropSalesRev(crop);
       const net = rev - lagat;
@@ -2696,275 +2739,339 @@
       const locBadgeCls = isCold ? 'bg-cyan-100 text-cyan-900' : (isGd ? 'bg-purple-100 text-purple-900' : (isWh ? 'bg-indigo-100 text-indigo-900' : 'bg-teal-100 text-teal-900'));
       const locBadgeTxt = isCold ? 'Cold Storage' : (isGd ? 'Kiraye ka Godown' : (isWh ? 'Warehouse' : 'Apna Ghar'));
 
+      const compactSubLine = isRented
+        ? `${escHtml(crop.wh.name || locBadgeTxt)}${crop.wh.block ? ' · ' + escHtml(crop.wh.block) : ''}`
+        : `${escHtml(crop.storageLabel || 'Apna Ghar')}${crop.season ? ' · ' + escHtml(crop.season) : ''}`;
+
+      const compactPadaText = isFinal
+        ? `${soldQty} Qtl Becha`
+        : (isRented
+            ? `${remQty} Qtl${whRemBags > 0 ? ` (${whRemBags} Bori)` : ''}`
+            : (crop.qtyUnknown && !totalQty
+                ? (soldQty > 0 ? `Becha: ${soldQty} Qtl` : 'Khula Stock')
+                : `${remQty} Qtl Baki`));
+
+      const stripBgCls = isCold
+        ? 'bg-cyan-50/90 border-cyan-200/80'
+        : (isGd ? 'bg-purple-50/90 border-purple-200/80' : 'bg-indigo-50/90 border-indigo-200/80');
+      const stripAccentCls = isCold
+        ? 'text-cyan-950'
+        : (isGd ? 'text-purple-950' : 'text-indigo-950');
+
       return `
-        <div class="bg-card border ${cardBorder} rounded-2xl p-3.5 shadow-card space-y-3">
-          <div class="flex items-start justify-between gap-2">
-            <div class="min-w-0">
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="px-2 py-0.5 rounded-md text-[9.5px] font-extrabold ${isOld ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-[#0A3628]'}">
-                  ${isOld ? 'Purana Stock' : 'Khet se'}
-                </span>
-                <span class="px-2 py-0.5 rounded-md text-[9.5px] font-extrabold ${locBadgeCls}">
-                  ${locBadgeTxt}
-                </span>
-                ${isFinal ? `<span class="px-2 py-0.5 rounded-md text-[9.5px] font-extrabold bg-slate-800 text-white">Final</span>` : ''}
+        <div class="bg-card border ${cardBorder} rounded-2xl shadow-card overflow-hidden transition">
+          <!-- Collapsible Card Header (Tap to Expand / Collapse) -->
+          <div onclick="toggleStockCard('${crop.id}')" class="p-3 cursor-pointer select-none space-y-2 active:bg-canvas/50 transition">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="px-1.5 py-0.5 rounded-md text-[9.5px] font-extrabold ${isOld ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-[#0A3628]'}">
+                    ${isOld ? 'Purana' : 'Khet se'}
+                  </span>
+                  <span class="px-1.5 py-0.5 rounded-md text-[9.5px] font-extrabold ${locBadgeCls}">
+                    ${locBadgeTxt}
+                  </span>
+                  ${isFinal ? `<span class="px-1.5 py-0.5 rounded-md text-[9.5px] font-extrabold bg-slate-800 text-white">Final</span>` : ''}
+                </div>
+                <h4 class="text-[14px] font-extrabold text-ink mt-1 leading-tight truncate">
+                  ${escHtml(crop.name)}${plot ? ` <span class="text-xs font-bold text-sub">(${escHtml(plot.name)})</span>` : ''}
+                </h4>
+                <p class="text-[10.5px] font-semibold text-sub truncate mt-0.5">${compactSubLine}</p>
               </div>
-              <h4 class="text-[15px] font-extrabold text-ink mt-1 leading-tight">
-                ${escHtml(crop.name)}${plot ? ` <span class="text-xs font-bold text-sub">(${escHtml(plot.name)})</span>` : ''}
-              </h4>
-              <p class="text-[10.5px] font-semibold text-sub mt-0.5">
-                ${escHtml(crop.season || '')}${crop.harvestDate ? ` · Katai: ${fmtDate(crop.harvestDate)}` : ''}${isRented && crop.wh.inDate ? ` · In: ${fmtDate(crop.wh.inDate)}` : ''}
-              </p>
+
+              <div class="w-7 h-7 rounded-xl bg-canvas border border-line/80 flex items-center justify-center text-sub shrink-0 mt-0.5">
+                <svg class="w-4 h-4 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+              </div>
             </div>
-            <button type="button" onclick="openEditCropSheet('${crop.id}')" class="px-2.5 py-1 rounded-lg bg-canvas border border-line text-[10.5px] font-extrabold text-sub shrink-0">Edit</button>
+
+            ${isRented ? `
+              <div class="grid grid-cols-3 gap-1.5 rounded-xl border ${stripBgCls} px-2.5 py-1.5 text-center">
+                <div>
+                  <p class="text-[9px] font-bold text-sub">${isFinal ? 'Kul Becha' : 'Maal Pada Hai'}</p>
+                  <p class="text-[11.5px] font-extrabold ${stripAccentCls} tabular leading-tight mt-0.5">${compactPadaText}</p>
+                </div>
+                <div class="border-x border-black/10">
+                  <p class="text-[9px] font-bold text-sub">${isFinal ? 'Kul Kiraya' : 'Aaj Tak Kiraya'}</p>
+                  <p class="text-[11.5px] font-extrabold text-ink tabular leading-tight mt-0.5">${fmtINR(whRent.estTotal)}</p>
+                </div>
+                <div>
+                  <p class="text-[9px] font-bold text-sub">${isFinal ? 'Jama Kiraya' : 'Kiraya Baki'}</p>
+                  <p class="text-[11.5px] font-extrabold tabular leading-tight mt-0.5 ${!isFinal && whRent.pending > 0 ? 'text-amber-800' : 'text-emerald-700'}">
+                    ${isFinal ? fmtINR(whRent.paid) : (whRent.pending > 0 ? fmtINR(whRent.pending) : 'Chukta ✓')}
+                  </p>
+                </div>
+              </div>
+            ` : `
+              <div class="grid grid-cols-2 gap-1.5 rounded-xl border border-line/80 bg-canvas/65 px-2.5 py-1.5">
+                <div>
+                  <p class="text-[9px] font-bold text-sub">Ghar Stock</p>
+                  <p class="text-[11.5px] font-extrabold text-ink tabular leading-tight mt-0.5">${compactPadaText}</p>
+                </div>
+                <div class="text-right border-l border-line/80 pl-2">
+                  <p class="text-[9px] font-bold text-sub">${rev > 0 ? (net >= 0 ? 'Net Munafa' : 'Baki Vasooli') : 'Kul Lagat'}</p>
+                  <p class="text-[11.5px] font-extrabold tabular leading-tight mt-0.5 ${rev > 0 ? (net >= 0 ? 'text-emerald-700' : 'text-amber-800') : 'text-ink'}">
+                    ${rev > 0 ? `${net >= 0 ? '+' : ''}${fmtINR(net)}` : fmtINR(lagat)}
+                  </p>
+                </div>
+              </div>
+            `}
           </div>
 
-          ${isCold ? `
-            <div class="rounded-xl bg-cyan-50/75 border border-cyan-200 p-2.5 space-y-2">
-              <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
-                  <p class="text-xs font-extrabold text-cyan-950 truncate">${escHtml(crop.wh.name || 'Cold Storage')}</p>
-                  <p class="text-[10.5px] font-bold text-cyan-800">
-                    ${crop.wh.block ? `Chamber/Rack: ${escHtml(crop.wh.block)}` : 'Chamber darj nahi'}${crop.wh.receiptNo ? ` · Gate Pass #${escHtml(crop.wh.receiptNo)}` : ''}
-                  </p>
-                </div>
-                <div class="text-right shrink-0">
-                  <p class="text-xs font-extrabold text-cyan-950 tabular">${whRemBags > 0 ? `${whRemBags} / ${whTotalBags} Bori` : `${remQty} Qtl Baki`}</p>
-                  <p class="text-[10px] font-bold text-cyan-800 tabular">${remQty} Qtl (${Math.round(remQty * 100)} kg) Baki</p>
-                </div>
+          ${isExpanded ? `
+            <div class="px-3.5 pb-3.5 pt-2.5 border-t border-line/70 space-y-3 fade-in">
+              <div class="flex items-center justify-between gap-2 text-[10.5px] font-semibold text-sub">
+                <span>${escHtml(crop.season || '')}${crop.harvestDate ? ` · Katai: ${fmtDate(crop.harvestDate)}` : ''}${isRented && crop.wh.inDate ? ` · In: ${fmtDate(crop.wh.inDate)}` : ''}</span>
+                <button type="button" onclick="openEditCropSheet('${crop.id}')" class="px-2.5 py-1 rounded-lg bg-canvas border border-line text-[10.5px] font-extrabold text-ink shrink-0">Edit</button>
               </div>
 
-              <div class="bg-white rounded-xl p-2 border border-cyan-200/80 space-y-1.5">
-                <div class="flex items-center justify-between text-[10.5px]">
-                  <span class="font-extrabold text-cyan-900">${isFinal ? `Kul Kiraya (${fmtDurationMonths(whRent.months)})` : `Aaj Tak Kiraya (${fmtDurationMonths(whRent.months)})`}</span>
-                  <span class="font-bold text-sub tabular">${fmtINR(crop.wh.monthlyRate || 0)} / ${crop.wh.rateBasis === 'bori' ? 'Bori' : 'Qtl'} / Mah</span>
-                </div>
-                <div class="grid grid-cols-3 gap-1 text-center pt-1 border-t border-cyan-100">
-                  <div>
-                    <p class="text-[9px] font-bold text-mute">${isFinal ? 'Kul Kiraya' : 'Aaj Tak (~)'}</p>
-                    <p class="text-[11.5px] font-extrabold text-ink tabular">${fmtINR(whRent.estTotal)}</p>
-                  </div>
-                  <div class="border-x border-line">
-                    <p class="text-[9px] font-bold text-mute">Jama Kiraya</p>
-                    <p class="text-[11.5px] font-extrabold text-emerald-700 tabular">${fmtINR(whRent.paid)}</p>
-                  </div>
-                  <div>
-                    <p class="text-[9px] font-bold text-mute">Baki (~)</p>
-                    <p class="text-[11.5px] font-extrabold text-amber-800 tabular">${fmtINR(whRent.pending)}</p>
-                  </div>
-                </div>
-                ${!isFinal ? `<p class="text-[9.5px] font-bold text-cyan-800/90 text-center">Baki maal par kiraya current date (${fmtDate(TODAY)}) tak chalu hai jab tak sale na ho.</p>` : ''}
-              </div>
-            </div>
-          ` : isGd ? `
-            <div class="rounded-xl bg-purple-50/75 border border-purple-200 p-2.5 space-y-2">
-              <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
-                  <p class="text-xs font-extrabold text-purple-950 truncate">${escHtml(crop.wh.name || 'Kiraye ka Godown')}</p>
-                  <p class="text-[10.5px] font-bold text-purple-800">
-                    ${crop.wh.block ? `Jagah: ${escHtml(crop.wh.block)} · ` : ''}Fixed Mahina Kiraya (Kitna bhi Maal)
-                  </p>
-                </div>
-                <span class="px-2 py-0.5 rounded-md bg-white border border-purple-200 text-[10.5px] font-extrabold text-purple-900 tabular shrink-0">
-                  ${crop.qtyUnknown && !isFinal
-                    ? (estQty ? `Andaza ~${estQty} Qtl` : 'Khula Stock')
-                    : `${remQty} Qtl Baki`}
-                </span>
-              </div>
-
-              <div class="flex items-center justify-between text-[11px] font-bold text-sub tabular">
-                <span>${crop.qtyUnknown && !isFinal ? (estQty ? `Andaza: ${estQty} Qtl` : 'Wajan: Bikri par pakka hoga') : `Kul: ${totalQty} Qtl`}${whTotalBags > 0 ? ` (${whRemBags}/${whTotalBags} Bori)` : ''}</span>
-                <span class="text-emerald-800">Becha: ${soldQty} Qtl</span>
-              </div>
-
-              ${estDiff !== null && (isFinal || soldQty > 0) ? `
-                <div class="bg-white rounded-lg px-2.5 py-1.5 border border-purple-200/80 flex items-center justify-between text-[10.5px] font-extrabold">
-                  <span class="text-sub">Andaza (${estQty} Qtl) vs Asli (${soldQty} Qtl)</span>
-                  <span class="tabular ${estDiff >= 0 ? 'text-emerald-700' : 'text-amber-800'}">${estDiff >= 0 ? '+' : ''}${estDiff} Qtl ${estDiff >= 0 ? 'zyada' : 'kam'}</span>
-                </div>
-              ` : ''}
-
-              <div class="bg-white rounded-xl p-2 border border-purple-200/80 space-y-1.5">
-                <div class="flex items-center justify-between text-[10.5px]">
-                  <span class="font-extrabold text-purple-900">Flat Kiraya Meter (${fmtDurationMonths(whRent.months)})</span>
-                  <span class="font-bold text-sub tabular">${fmtINR(crop.wh.monthlyRate || 0)} / Mahina (Fixed)</span>
-                </div>
-                <div class="grid grid-cols-3 gap-1 text-center pt-1 border-t border-purple-100">
-                  <div>
-                    <p class="text-[9px] font-bold text-mute">Andaza Kul</p>
-                    <p class="text-[11.5px] font-extrabold text-ink tabular">${fmtINR(whRent.estTotal)}</p>
-                  </div>
-                  <div class="border-x border-line">
-                    <p class="text-[9px] font-bold text-mute">Jama Kiraya</p>
-                    <p class="text-[11.5px] font-extrabold text-emerald-700 tabular">${fmtINR(whRent.paid)}</p>
-                  </div>
-                  <div>
-                    <p class="text-[9px] font-bold text-mute">Baki (~)</p>
-                    <p class="text-[11.5px] font-extrabold text-amber-800 tabular">${fmtINR(whRent.pending)}</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          ` : isWh ? `
-            <div class="rounded-xl bg-indigo-50/75 border border-indigo-200 p-2.5 space-y-2">
-              <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
-                  <p class="text-xs font-extrabold text-indigo-950 truncate">${escHtml(crop.wh.name || 'Warehouse')}</p>
-                  <p class="text-[10.5px] font-bold text-indigo-800">
-                    ${crop.wh.block ? `Location: ${escHtml(crop.wh.block)}` : 'Block darj nahi'}${crop.wh.receiptNo ? ` · Bill #${escHtml(crop.wh.receiptNo)}` : ''}
-                  </p>
-                </div>
-                <div class="text-right shrink-0">
-                  <p class="text-xs font-extrabold text-indigo-950 tabular">${whRemBags > 0 ? `${whRemBags} / ${whTotalBags} Bori` : `${remQty} Qtl Baki`}</p>
-                  <p class="text-[10px] font-bold text-indigo-800 tabular">${remQty} Qtl (${Math.round(remQty * 100)} kg) Baki</p>
-                </div>
-              </div>
-
-              <div class="bg-white rounded-xl p-2 border border-indigo-200/80 space-y-1.5">
-                <div class="flex items-center justify-between text-[10.5px]">
-                  <span class="font-extrabold text-indigo-900">Kiraya Meter (${fmtDurationMonths(whRent.months)})</span>
-                  <span class="font-bold text-sub tabular">${fmtINR(crop.wh.monthlyRate || 0)} / ${crop.wh.rateBasis === 'bori' ? 'Bori' : 'Qtl'} / Mah</span>
-                </div>
-                <div class="grid grid-cols-3 gap-1 text-center pt-1 border-t border-indigo-100">
-                  <div>
-                    <p class="text-[9px] font-bold text-mute">Andaza Kul</p>
-                    <p class="text-[11.5px] font-extrabold text-ink tabular">${fmtINR(whRent.estTotal)}</p>
-                  </div>
-                  <div class="border-x border-line">
-                    <p class="text-[9px] font-bold text-mute">Jama Kiraya</p>
-                    <p class="text-[11.5px] font-extrabold text-emerald-700 tabular">${fmtINR(whRent.paid)}</p>
-                  </div>
-                  <div>
-                    <p class="text-[9px] font-bold text-mute">Baki (~)</p>
-                    <p class="text-[11.5px] font-extrabold text-amber-800 tabular">${fmtINR(whRent.pending)}</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          ` : `
-            <div class="rounded-xl bg-teal-50/70 border border-teal-200 p-2.5 space-y-1.5">
-              <div class="flex items-center justify-between gap-2">
-                <p class="text-xs font-extrabold text-teal-950">Location: ${escHtml(crop.storageLabel || 'Apna Ghar')}</p>
-                <span class="px-2 py-0.5 rounded-md bg-white border border-teal-200 text-[10.5px] font-extrabold text-teal-900 tabular">
-                  ${crop.qtyUnknown && !isFinal
-                    ? (estQty ? `Andaza ~${estQty} Qtl` : 'Khula Stock (Andaza)')
-                    : `${remQty} Qtl Baki`}
-                </span>
-              </div>
-              <div class="flex items-center justify-between text-[11px] font-bold text-sub tabular">
-                <span>${crop.qtyUnknown && !isFinal ? (estQty ? `Andaza: ${estQty} Qtl` : 'Wajan: Bikri par pakka hoga') : `Kul Wajan: ${totalQty} Qtl`}</span>
-                <span class="text-emerald-800">Becha: ${soldQty} Qtl</span>
-              </div>
-              ${estDiff !== null && (isFinal || soldQty > 0) ? `
-                <div class="bg-white rounded-lg px-2.5 py-1.5 border border-teal-200/80 flex items-center justify-between text-[10.5px] font-extrabold">
-                  <span class="text-sub">Andaza (${estQty} Qtl) vs Asli (${soldQty} Qtl)</span>
-                  <span class="tabular ${estDiff >= 0 ? 'text-emerald-700' : 'text-amber-800'}">${estDiff >= 0 ? '+' : ''}${estDiff} Qtl ${estDiff >= 0 ? 'zyada' : 'kam'}</span>
-                </div>
-              ` : ''}
-            </div>
-          `}
-
-          <div class="grid grid-cols-3 gap-1.5 bg-canvas/70 rounded-xl p-2 text-center border border-line/70">
-            <div>
-              <p class="text-[9.5px] font-bold text-mute">Kul Lagat</p>
-              <p class="text-xs font-extrabold text-ink tabular">${fmtINR(lagat)}</p>
-              ${breakEven > 0 ? `<p class="text-[9px] font-bold text-sub tabular">BE: ${fmtINR(breakEven)}/Q</p>` : ''}
-            </div>
-            <div class="border-x border-line">
-              <p class="text-[9.5px] font-bold text-mute">Mandi Bikri</p>
-              <p class="text-xs font-extrabold text-emerald-700 tabular">${fmtINR(rev)}</p>
-              <p class="text-[9px] font-bold text-sub tabular">${soldQty} Qtl</p>
-            </div>
-            <div>
-              <p class="text-[9.5px] font-bold text-mute">${net >= 0 ? 'Net Munafa' : 'Baki Vasooli'}</p>
-              <p class="text-xs font-extrabold tabular ${net >= 0 ? 'text-emerald-700' : 'text-amber-800'}">${net >= 0 ? '+' : ''}${fmtINR(net)}</p>
-            </div>
-          </div>
-
-          ${sales.length ? `
-            <div class="space-y-1.5 pt-1 border-t border-line/70">
-              <p class="text-[10px] font-extrabold uppercase tracking-wider text-sub">Bikri History (${sales.length})</p>
-              ${sales.map(s => {
-                const sKey = 'sale-' + s.id;
-                return `
-                  <div class="bg-white rounded-xl px-2.5 py-2 border border-line/70 flex items-center justify-between gap-2">
+              ${isCold ? `
+                <div class="rounded-xl bg-cyan-50/75 border border-cyan-200 p-2.5 space-y-2">
+                  <div class="flex items-start justify-between gap-2">
                     <div class="min-w-0">
-                      <div class="flex items-center gap-1.5 flex-wrap">
-                        <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${saleLocBadgeClass(s.locationType)}">
-                          ${saleLocBadgeText(s.locationType)}
-                        </span>
-                        <span class="text-xs font-extrabold text-ink tabular">${s.qty} Qtl${s.bags ? ` (${s.bags} Bori)` : ''} × ${fmtINR(s.rate)}</span>
-                      </div>
-                      <p class="text-[10px] font-semibold text-sub truncate mt-0.5">
-                        ${fmtDate(s.date)}${s.locationLabel ? ' · ' + escHtml(s.locationLabel) : ''}${s.billNo ? ' · #' + escHtml(s.billNo) : ''}
+                      <p class="text-xs font-extrabold text-cyan-950 truncate">${escHtml(crop.wh.name || 'Cold Storage')}</p>
+                      <p class="text-[10.5px] font-bold text-cyan-800">
+                        ${crop.wh.block ? `Chamber/Rack: ${escHtml(crop.wh.block)}` : 'Chamber darj nahi'}${crop.wh.receiptNo ? ` · Gate Pass #${escHtml(crop.wh.receiptNo)}` : ''}
                       </p>
                     </div>
-                    <div class="flex items-center gap-1.5 shrink-0">
-                      <span class="text-xs font-extrabold text-emerald-700 tabular">${fmtINR(s.total)}</span>
-                      ${!isFinal ? `
-                        <button type="button" onclick="openEditSaleSheet('${crop.id}','${s.id}')" class="px-1.5 py-1 rounded-lg bg-canvas border border-line text-[9.5px] font-extrabold text-ink">Edit</button>
-                        <button type="button" onclick="requestConfirm('${sKey}', () => reverseMandiSale('${crop.id}','${s.id}'))"
-                          class="px-1.5 py-1 rounded-lg text-[9.5px] font-extrabold ${confirmDeleteKey === sKey ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-700'}">
-                          ${confirmDeleteKey === sKey ? 'Pakka?' : '✕'}
-                        </button>
-                      ` : ''}
+                    <div class="text-right shrink-0">
+                      <p class="text-xs font-extrabold text-cyan-950 tabular">${whRemBags > 0 ? `${whRemBags} / ${whTotalBags} Bori` : `${remQty} Qtl Baki`}</p>
+                      <p class="text-[10px] font-bold text-cyan-800 tabular">${remQty} Qtl (${Math.round(remQty * 100)} kg) Baki</p>
                     </div>
                   </div>
-                `;
-              }).join('')}
-            </div>
-          ` : ''}
 
-          ${isRented ? (() => {
-            const rentExps = state.expenses
-              .filter(e => e.cropId === crop.id && (e.isWarehouseRent || e.subId === 's-whr'))
-              .sort((a, b) => new Date(b.date) - new Date(a.date));
-            if (!rentExps.length) return '';
-            const rentBoxCls = isCold ? 'bg-cyan-50/55 border-cyan-200/70' : (isGd ? 'bg-purple-50/55 border-purple-200/70' : 'bg-indigo-50/50 border-indigo-200/70');
-            const rentTxtCls = isCold ? 'text-cyan-950' : (isGd ? 'text-purple-950' : 'text-indigo-950');
-            const rentAmtCls = isCold ? 'text-cyan-900' : (isGd ? 'text-purple-900' : 'text-indigo-900');
-            return `
-              <div class="space-y-1.5 pt-1 border-t border-line/70">
-                <p class="text-[10px] font-extrabold uppercase tracking-wider ${rentAmtCls}">Jama Kiraya Entries (${rentExps.length})</p>
-                ${rentExps.map(re => {
-                  const rKey = 'whr-' + re.id;
-                  return `
-                    <div class="${rentBoxCls} rounded-xl px-2.5 py-2 border flex items-center justify-between gap-2">
-                      <div class="min-w-0">
-                        <p class="text-xs font-extrabold ${rentTxtCls} truncate">${escHtml(re.note || 'Kiraya Jama')}</p>
-                        <p class="text-[10px] font-semibold text-sub">${fmtDate(re.date)} · ${re.status === 'udhaar' ? 'Udhaar' : 'Cash/UPI'}${re.billNo ? ' · #' + escHtml(re.billNo) : ''}</p>
+                  <div class="bg-white rounded-xl p-2 border border-cyan-200/80 space-y-1.5">
+                    <div class="flex items-center justify-between text-[10.5px]">
+                      <span class="font-extrabold text-cyan-900">${isFinal ? `Kul Kiraya (${fmtDurationMonths(whRent.months)})` : `Aaj Tak Kiraya (${fmtDurationMonths(whRent.months)})`}</span>
+                      <span class="font-bold text-sub tabular">${fmtINR(crop.wh.monthlyRate || 0)} / ${crop.wh.rateBasis === 'bori' ? 'Bori' : 'Qtl'} / Mah</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1 text-center pt-1 border-t border-cyan-100">
+                      <div>
+                        <p class="text-[9px] font-bold text-mute">${isFinal ? 'Kul Kiraya' : 'Aaj Tak (~)'}</p>
+                        <p class="text-[11.5px] font-extrabold text-ink tabular">${fmtINR(whRent.estTotal)}</p>
                       </div>
-                      <div class="flex items-center gap-1.5 shrink-0">
-                        <span class="text-xs font-extrabold ${rentAmtCls} tabular">${fmtINR(re.amount)}</span>
-                        <button type="button" onclick="openKharchSheet('${crop.id}','${re.id}')" class="px-1.5 py-1 rounded-lg bg-white border border-line text-[9.5px] font-extrabold text-ink">Edit</button>
-                        <button type="button" onclick="requestConfirm('${rKey}', () => deleteExpense('${re.id}'))"
-                          class="px-1.5 py-1 rounded-lg text-[9.5px] font-extrabold ${confirmDeleteKey === rKey ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-700'}">
-                          ${confirmDeleteKey === rKey ? 'Pakka?' : '✕'}
-                        </button>
+                      <div class="border-x border-line">
+                        <p class="text-[9px] font-bold text-mute">Jama Kiraya</p>
+                        <p class="text-[11.5px] font-extrabold text-emerald-700 tabular">${fmtINR(whRent.paid)}</p>
+                      </div>
+                      <div>
+                        <p class="text-[9px] font-bold text-mute">Baki (~)</p>
+                        <p class="text-[11.5px] font-extrabold text-amber-800 tabular">${fmtINR(whRent.pending)}</p>
                       </div>
                     </div>
-                  `;
-                }).join('')}
-              </div>
-            `;
-          })() : ''}
+                    ${!isFinal ? `<p class="text-[9.5px] font-bold text-cyan-800/90 text-center">Baki maal par kiraya current date (${fmtDate(TODAY)}) tak chalu hai jab tak sale na ho.</p>` : ''}
+                  </div>
+                </div>
+              ` : isGd ? `
+                <div class="rounded-xl bg-purple-50/75 border border-purple-200 p-2.5 space-y-2">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <p class="text-xs font-extrabold text-purple-950 truncate">${escHtml(crop.wh.name || 'Kiraye ka Godown')}</p>
+                      <p class="text-[10.5px] font-bold text-purple-800">
+                        ${crop.wh.block ? `Jagah: ${escHtml(crop.wh.block)} · ` : ''}Fixed Mahina Kiraya (Kitna bhi Maal)
+                      </p>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-md bg-white border border-purple-200 text-[10.5px] font-extrabold text-purple-900 tabular shrink-0">
+                      ${crop.qtyUnknown && !isFinal
+                        ? (estQty ? `Andaza ~${estQty} Qtl` : 'Khula Stock')
+                        : `${remQty} Qtl Baki`}
+                    </span>
+                  </div>
 
-          ${!isFinal ? `
-            <div class="grid grid-cols-3 gap-1.5 pt-1">
-              <button type="button" onclick="openSaleSheet('${crop.id}')" class="py-2 rounded-xl bg-[#0A3628] text-white text-[11px] font-extrabold shadow-sm">+ Bikri</button>
-              ${isRented
-                ? `<button type="button" onclick="openWarehouseRentSheet('${crop.id}')" class="py-2 rounded-xl ${isCold ? 'bg-cyan-700' : (isGd ? 'bg-purple-700' : 'bg-indigo-600')} text-white text-[11px] font-extrabold shadow-sm">+ Kiraya</button>`
-                : `<button type="button" onclick="openWarehouseShiftSheet('${crop.id}')" class="py-2 rounded-xl bg-cyan-50 text-cyan-900 border border-cyan-200 text-[11px] font-extrabold">Cold/WH Shift</button>`}
-              <button type="button" onclick="requestConfirm('${finalKey}', () => markCropFinal('${crop.id}'))"
-                class="py-2 rounded-xl text-[11px] font-extrabold transition ${confirmDeleteKey === finalKey ? 'bg-amber-600 text-white' : 'bg-amber-100 text-amber-950 border border-amber-300'}">
-                ${confirmDeleteKey === finalKey ? 'Pakka Final?' : 'Hisab Final'}
-              </button>
+                  <div class="flex items-center justify-between text-[11px] font-bold text-sub tabular">
+                    <span>${crop.qtyUnknown && !isFinal ? (estQty ? `Andaza: ${estQty} Qtl` : 'Wajan: Bikri par pakka hoga') : `Kul: ${totalQty} Qtl`}${whTotalBags > 0 ? ` (${whRemBags}/${whTotalBags} Bori)` : ''}</span>
+                    <span class="text-emerald-800">Becha: ${soldQty} Qtl</span>
+                  </div>
+
+                  ${estDiff !== null && (isFinal || soldQty > 0) ? `
+                    <div class="bg-white rounded-lg px-2.5 py-1.5 border border-purple-200/80 flex items-center justify-between text-[10.5px] font-extrabold">
+                      <span class="text-sub">Andaza (${estQty} Qtl) vs Asli (${soldQty} Qtl)</span>
+                      <span class="tabular ${estDiff >= 0 ? 'text-emerald-700' : 'text-amber-800'}">${estDiff >= 0 ? '+' : ''}${estDiff} Qtl ${estDiff >= 0 ? 'zyada' : 'kam'}</span>
+                    </div>
+                  ` : ''}
+
+                  <div class="bg-white rounded-xl p-2 border border-purple-200/80 space-y-1.5">
+                    <div class="flex items-center justify-between text-[10.5px]">
+                      <span class="font-extrabold text-purple-900">Flat Kiraya Meter (${fmtDurationMonths(whRent.months)})</span>
+                      <span class="font-bold text-sub tabular">${fmtINR(crop.wh.monthlyRate || 0)} / Mahina (Fixed)</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1 text-center pt-1 border-t border-purple-100">
+                      <div>
+                        <p class="text-[9px] font-bold text-mute">Andaza Kul</p>
+                        <p class="text-[11.5px] font-extrabold text-ink tabular">${fmtINR(whRent.estTotal)}</p>
+                      </div>
+                      <div class="border-x border-line">
+                        <p class="text-[9px] font-bold text-mute">Jama Kiraya</p>
+                        <p class="text-[11.5px] font-extrabold text-emerald-700 tabular">${fmtINR(whRent.paid)}</p>
+                      </div>
+                      <div>
+                        <p class="text-[9px] font-bold text-mute">Baki (~)</p>
+                        <p class="text-[11.5px] font-extrabold text-amber-800 tabular">${fmtINR(whRent.pending)}</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ` : isWh ? `
+                <div class="rounded-xl bg-indigo-50/75 border border-indigo-200 p-2.5 space-y-2">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <p class="text-xs font-extrabold text-indigo-950 truncate">${escHtml(crop.wh.name || 'Warehouse')}</p>
+                      <p class="text-[10.5px] font-bold text-indigo-800">
+                        ${crop.wh.block ? `Location: ${escHtml(crop.wh.block)}` : 'Block darj nahi'}${crop.wh.receiptNo ? ` · Bill #${escHtml(crop.wh.receiptNo)}` : ''}
+                      </p>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <p class="text-xs font-extrabold text-indigo-950 tabular">${whRemBags > 0 ? `${whRemBags} / ${whTotalBags} Bori` : `${remQty} Qtl Baki`}</p>
+                      <p class="text-[10px] font-bold text-indigo-800 tabular">${remQty} Qtl (${Math.round(remQty * 100)} kg) Baki</p>
+                    </div>
+                  </div>
+
+                  <div class="bg-white rounded-xl p-2 border border-indigo-200/80 space-y-1.5">
+                    <div class="flex items-center justify-between text-[10.5px]">
+                      <span class="font-extrabold text-indigo-900">Kiraya Meter (${fmtDurationMonths(whRent.months)})</span>
+                      <span class="font-bold text-sub tabular">${fmtINR(crop.wh.monthlyRate || 0)} / ${crop.wh.rateBasis === 'bori' ? 'Bori' : 'Qtl'} / Mah</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1 text-center pt-1 border-t border-indigo-100">
+                      <div>
+                        <p class="text-[9px] font-bold text-mute">Andaza Kul</p>
+                        <p class="text-[11.5px] font-extrabold text-ink tabular">${fmtINR(whRent.estTotal)}</p>
+                      </div>
+                      <div class="border-x border-line">
+                        <p class="text-[9px] font-bold text-mute">Jama Kiraya</p>
+                        <p class="text-[11.5px] font-extrabold text-emerald-700 tabular">${fmtINR(whRent.paid)}</p>
+                      </div>
+                      <div>
+                        <p class="text-[9px] font-bold text-mute">Baki (~)</p>
+                        <p class="text-[11.5px] font-extrabold text-amber-800 tabular">${fmtINR(whRent.pending)}</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ` : `
+                <div class="rounded-xl bg-teal-50/70 border border-teal-200 p-2.5 space-y-1.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <p class="text-xs font-extrabold text-teal-950">Location: ${escHtml(crop.storageLabel || 'Apna Ghar')}</p>
+                    <span class="px-2 py-0.5 rounded-md bg-white border border-teal-200 text-[10.5px] font-extrabold text-teal-900 tabular">
+                      ${crop.qtyUnknown && !isFinal
+                        ? (estQty ? `Andaza ~${estQty} Qtl` : 'Khula Stock (Andaza)')
+                        : `${remQty} Qtl Baki`}
+                    </span>
+                  </div>
+                  <div class="flex items-center justify-between text-[11px] font-bold text-sub tabular">
+                    <span>${crop.qtyUnknown && !isFinal ? (estQty ? `Andaza: ${estQty} Qtl` : 'Wajan: Bikri par pakka hoga') : `Kul Wajan: ${totalQty} Qtl`}</span>
+                    <span class="text-emerald-800">Becha: ${soldQty} Qtl</span>
+                  </div>
+                  ${estDiff !== null && (isFinal || soldQty > 0) ? `
+                    <div class="bg-white rounded-lg px-2.5 py-1.5 border border-teal-200/80 flex items-center justify-between text-[10.5px] font-extrabold">
+                      <span class="text-sub">Andaza (${estQty} Qtl) vs Asli (${soldQty} Qtl)</span>
+                      <span class="tabular ${estDiff >= 0 ? 'text-emerald-700' : 'text-amber-800'}">${estDiff >= 0 ? '+' : ''}${estDiff} Qtl ${estDiff >= 0 ? 'zyada' : 'kam'}</span>
+                    </div>
+                  ` : ''}
+                </div>
+              `}
+
+              <div class="grid grid-cols-3 gap-1.5 bg-canvas/70 rounded-xl p-2 text-center border border-line/70">
+                <div>
+                  <p class="text-[9.5px] font-bold text-mute">Kul Lagat</p>
+                  <p class="text-xs font-extrabold text-ink tabular">${fmtINR(lagat)}</p>
+                  ${breakEven > 0 ? `<p class="text-[9px] font-bold text-sub tabular">BE: ${fmtINR(breakEven)}/Q</p>` : ''}
+                </div>
+                <div class="border-x border-line">
+                  <p class="text-[9.5px] font-bold text-mute">Mandi Bikri</p>
+                  <p class="text-xs font-extrabold text-emerald-700 tabular">${fmtINR(rev)}</p>
+                  <p class="text-[9px] font-bold text-sub tabular">${soldQty} Qtl</p>
+                </div>
+                <div>
+                  <p class="text-[9.5px] font-bold text-mute">${net >= 0 ? 'Net Munafa' : 'Baki Vasooli'}</p>
+                  <p class="text-xs font-extrabold tabular ${net >= 0 ? 'text-emerald-700' : 'text-amber-800'}">${net >= 0 ? '+' : ''}${fmtINR(net)}</p>
+                </div>
+              </div>
+
+              ${sales.length ? `
+                <div class="space-y-1.5 pt-1 border-t border-line/70">
+                  <p class="text-[10px] font-extrabold uppercase tracking-wider text-sub">Bikri History (${sales.length})</p>
+                  ${sales.map(s => {
+                    const sKey = 'sale-' + s.id;
+                    return `
+                      <div class="bg-white rounded-xl px-2.5 py-2 border border-line/70 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                          <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${saleLocBadgeClass(s.locationType)}">
+                              ${saleLocBadgeText(s.locationType)}
+                            </span>
+                            <span class="text-xs font-extrabold text-ink tabular">${s.qty} Qtl${s.bags ? ` (${s.bags} Bori)` : ''} × ${fmtINR(s.rate)}</span>
+                          </div>
+                          <p class="text-[10px] font-semibold text-sub truncate mt-0.5">
+                            ${fmtDate(s.date)}${s.locationLabel ? ' · ' + escHtml(s.locationLabel) : ''}${s.billNo ? ' · #' + escHtml(s.billNo) : ''}
+                          </p>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                          <span class="text-xs font-extrabold text-emerald-700 tabular">${fmtINR(s.total)}</span>
+                          ${!isFinal ? `
+                            <button type="button" onclick="openEditSaleSheet('${crop.id}','${s.id}')" class="px-1.5 py-1 rounded-lg bg-canvas border border-line text-[9.5px] font-extrabold text-ink">Edit</button>
+                            <button type="button" onclick="requestConfirm('${sKey}', () => reverseMandiSale('${crop.id}','${s.id}'))"
+                              class="px-1.5 py-1 rounded-lg text-[9.5px] font-extrabold ${confirmDeleteKey === sKey ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-700'}">
+                              ${confirmDeleteKey === sKey ? 'Pakka?' : '✕'}
+                            </button>
+                          ` : ''}
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              ` : ''}
+
+              ${isRented ? (() => {
+                const rentExps = state.expenses
+                  .filter(e => e.cropId === crop.id && (e.isWarehouseRent || e.subId === 's-whr'))
+                  .sort((a, b) => new Date(b.date) - new Date(a.date));
+                if (!rentExps.length) return '';
+                const rentBoxCls = isCold ? 'bg-cyan-50/55 border-cyan-200/70' : (isGd ? 'bg-purple-50/55 border-purple-200/70' : 'bg-indigo-50/50 border-indigo-200/70');
+                const rentTxtCls = isCold ? 'text-cyan-950' : (isGd ? 'text-purple-950' : 'text-indigo-950');
+                const rentAmtCls = isCold ? 'text-cyan-900' : (isGd ? 'text-purple-900' : 'text-indigo-900');
+                return `
+                  <div class="space-y-1.5 pt-1 border-t border-line/70">
+                    <p class="text-[10px] font-extrabold uppercase tracking-wider ${rentAmtCls}">Jama Kiraya Entries (${rentExps.length})</p>
+                    ${rentExps.map(re => {
+                      const rKey = 'whr-' + re.id;
+                      return `
+                        <div class="${rentBoxCls} rounded-xl px-2.5 py-2 border flex items-center justify-between gap-2">
+                          <div class="min-w-0">
+                            <p class="text-xs font-extrabold ${rentTxtCls} truncate">${escHtml(re.note || 'Kiraya Jama')}</p>
+                            <p class="text-[10px] font-semibold text-sub">${fmtDate(re.date)} · ${re.status === 'udhaar' ? 'Udhaar' : 'Cash/UPI'}${re.billNo ? ' · #' + escHtml(re.billNo) : ''}</p>
+                          </div>
+                          <div class="flex items-center gap-1.5 shrink-0">
+                            <span class="text-xs font-extrabold ${rentAmtCls} tabular">${fmtINR(re.amount)}</span>
+                            <button type="button" onclick="openKharchSheet('${crop.id}','${re.id}')" class="px-1.5 py-1 rounded-lg bg-white border border-line text-[9.5px] font-extrabold text-ink">Edit</button>
+                            <button type="button" onclick="requestConfirm('${rKey}', () => deleteExpense('${re.id}'))"
+                              class="px-1.5 py-1 rounded-lg text-[9.5px] font-extrabold ${confirmDeleteKey === rKey ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-700'}">
+                              ${confirmDeleteKey === rKey ? 'Pakka?' : '✕'}
+                            </button>
+                          </div>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                `;
+              })() : ''}
+
+              ${!isFinal ? `
+                <div class="grid grid-cols-3 gap-1.5 pt-1">
+                  <button type="button" onclick="openSaleSheet('${crop.id}')" class="py-2 rounded-xl bg-[#0A3628] text-white text-[11px] font-extrabold shadow-sm">+ Bikri</button>
+                  ${isRented
+                    ? `<button type="button" onclick="openWarehouseRentSheet('${crop.id}')" class="py-2 rounded-xl ${isCold ? 'bg-cyan-700' : (isGd ? 'bg-purple-700' : 'bg-indigo-600')} text-white text-[11px] font-extrabold shadow-sm">+ Kiraya</button>`
+                    : `<button type="button" onclick="openWarehouseShiftSheet('${crop.id}')" class="py-2 rounded-xl bg-cyan-50 text-cyan-900 border border-cyan-200 text-[11px] font-extrabold">Cold/WH Shift</button>`}
+                  <button type="button" onclick="requestConfirm('${finalKey}', () => markCropFinal('${crop.id}'))"
+                    class="py-2 rounded-xl text-[11px] font-extrabold transition ${confirmDeleteKey === finalKey ? 'bg-amber-600 text-white' : 'bg-amber-100 text-amber-950 border border-amber-300'}">
+                    ${confirmDeleteKey === finalKey ? 'Pakka Final?' : 'Hisab Final'}
+                  </button>
+                </div>
+              ` : `
+                <div class="pt-1">
+                  <button type="button" onclick="reopenCropToStock('${crop.id}')" class="w-full py-2 rounded-xl bg-canvas border border-line text-sub text-xs font-extrabold">Wapas Stock Mein Kholein</button>
+                </div>
+              `}
             </div>
-          ` : `
-            <div class="pt-1">
-              <button type="button" onclick="reopenCropToStock('${crop.id}')" class="w-full py-2 rounded-xl bg-canvas border border-line text-sub text-xs font-extrabold">Wapas Stock Mein Kholein</button>
-            </div>
-          `}
+          ` : ''}
         </div>
       `;
     }
@@ -4663,6 +4770,7 @@
       }
 
       state.crops.push(newCrop);
+      expandedStockIds[newCrop.id] = true;
 
       if (prevPaidRent > 0) {
         const rNote = stype === 'cold' ? 'Purana jama Cold Storage kiraya' : (stype === 'godown' ? 'Purana jama Godown kiraya' : 'Purana jama Warehouse kiraya');
@@ -5010,6 +5118,7 @@
 
       saveState();
       closeSheet();
+      expandedStockIds[c.id] = true;
       renderAll();
       showToast(`${qty} Qtl (${saleLocBadgeText(locationType)}) bikri save!`);
 
