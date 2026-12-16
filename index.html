@@ -1132,6 +1132,42 @@
       switchTab('udhaar');
     }
 
+    function getHisabBillResultsHtml() {
+      const billExps = state.expenses.filter(e => e.billNo && e.billNo.trim() !== '');
+      const q = (hisabQ.billQuery || '').trim().toLowerCase();
+      const found = q ? billExps.filter(e => e.billNo.toLowerCase().includes(q)) : billExps.slice(0, 8);
+      return `
+        <div class="rounded-2xl border border-line bg-canvas/55 p-3 space-y-2">
+          <p class="text-[10.5px] font-extrabold text-sub">${found.length} Bill Entries Mili</p>
+          ${found.map(e => {
+            const sub = getSub(e.catId, e.subId);
+            const cr = getCrop(e.cropId);
+            const pt = e.partyId ? getParty(e.partyId) : null;
+            return `
+              <div class="bg-white rounded-xl p-2.5 border border-line/80 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="px-1.5 py-0.5 rounded bg-slate-800 text-white text-[10px] font-extrabold">#${escHtml(e.billNo)}</span>
+                    <p class="text-xs font-extrabold text-ink truncate">${sub ? escHtml(sub.name) : 'Kharch'} · ${cr ? escHtml(cr.name) : ''}</p>
+                  </div>
+                  <p class="text-[10px] font-semibold text-sub mt-0.5">${fmtDate(e.date)}${pt ? ' · ' + escHtml(pt.name) : ''}</p>
+                </div>
+                <div class="text-right shrink-0">
+                  <p class="text-xs font-extrabold text-ink tabular">${fmtINR(e.amount)}</p>
+                  <span class="text-[9.5px] font-extrabold ${e.status === 'udhaar' ? 'text-amber-700' : 'text-emerald-700'}">${e.status === 'udhaar' ? 'Udhaar' : 'Cash'}</span>
+                </div>
+              </div>
+            `;
+          }).join('') || '<p class="text-xs font-bold text-mute text-center py-3">Koi bill number entry nahi mili</p>'}
+        </div>
+      `;
+    }
+
+    function updateHisabBillResults() {
+      const box = document.getElementById('hisab-bill-results');
+      if (box) box.innerHTML = getHisabBillResultsHtml();
+    }
+
     function renderHisabMenuSheet() {
       const qGrid = `
         <div class="grid grid-cols-2 gap-1.5">
@@ -1453,40 +1489,13 @@
       }
 
       else if (hisabQ.type === 'bill_lookup') {
-        const billExps = state.expenses.filter(e => e.billNo && e.billNo.trim() !== '');
-        const q = (hisabQ.billQuery || '').trim().toLowerCase();
-        const found = q ? billExps.filter(e => e.billNo.toLowerCase().includes(q)) : billExps.slice(0, 8);
         pickerHtml = `
           <div>
             <label class="block text-[11px] font-extrabold text-sub mb-1">Bill / Parchi No. Likhein</label>
-            <input type="text" value="${escHtml(hisabQ.billQuery)}" oninput="hisabQ.billQuery=this.value; renderHisabMenuSheet()" placeholder="Bill No. search karein" class="w-full bg-canvas border border-line rounded-xl px-3 py-2 text-xs font-extrabold uppercase text-ink">
+            <input type="text" value="${escHtml(hisabQ.billQuery)}" oninput="hisabQ.billQuery=this.value; updateHisabBillResults()" placeholder="Bill No. search karein" class="w-full bg-canvas border border-line rounded-xl px-3 py-2 text-xs font-extrabold uppercase text-ink">
           </div>
         `;
-        answerHtml = `
-          <div class="rounded-2xl border border-line bg-canvas/55 p-3 space-y-2">
-            <p class="text-[10.5px] font-extrabold text-sub">${found.length} Bill Entries Mili</p>
-            ${found.map(e => {
-              const sub = getSub(e.catId, e.subId);
-              const cr = getCrop(e.cropId);
-              const pt = e.partyId ? getParty(e.partyId) : null;
-              return `
-                <div class="bg-white rounded-xl p-2.5 border border-line/80 flex items-center justify-between gap-2">
-                  <div class="min-w-0">
-                    <div class="flex items-center gap-1.5">
-                      <span class="px-1.5 py-0.5 rounded bg-slate-800 text-white text-[10px] font-extrabold">#${escHtml(e.billNo)}</span>
-                      <p class="text-xs font-extrabold text-ink truncate">${sub ? escHtml(sub.name) : 'Kharch'} · ${cr ? escHtml(cr.name) : ''}</p>
-                    </div>
-                    <p class="text-[10px] font-semibold text-sub mt-0.5">${fmtDate(e.date)}${pt ? ' · ' + escHtml(pt.name) : ''}</p>
-                  </div>
-                  <div class="text-right shrink-0">
-                    <p class="text-xs font-extrabold text-ink tabular">${fmtINR(e.amount)}</p>
-                    <span class="text-[9.5px] font-extrabold ${e.status === 'udhaar' ? 'text-amber-700' : 'text-emerald-700'}">${e.status === 'udhaar' ? 'Udhaar' : 'Cash'}</span>
-                  </div>
-                </div>
-              `;
-            }).join('') || '<p class="text-xs font-bold text-mute text-center py-3">Koi bill number entry nahi mili</p>'}
-          </div>
-        `;
+        answerHtml = `<div id="hisab-bill-results">${getHisabBillResultsHtml()}</div>`;
       }
 
       else if (hisabQ.type === 'period_sum') {
@@ -1608,10 +1617,11 @@
       renderCalcSheet();
     }
 
-    function updateCalcKhadRow(idx, key, val) {
+    function updateCalcKhadRow(idx, key, val, liveOnly = false) {
       if (!calcState.khadMix[idx]) return;
       calcState.khadMix[idx][key] = val;
-      renderCalcSheet();
+      if (liveOnly) updateCalcResultsOnly();
+      else renderCalcSheet();
     }
 
     function addCalcMedRow() {
@@ -1626,10 +1636,11 @@
       renderCalcSheet();
     }
 
-    function updateCalcMedRow(idx, key, val) {
+    function updateCalcMedRow(idx, key, val, liveOnly = false) {
       if (!calcState.medicines[idx]) return;
       calcState.medicines[idx][key] = val;
-      renderCalcSheet();
+      if (liveOnly) updateCalcResultsOnly();
+      else renderCalcSheet();
     }
 
     function calcToExpense(type, qtyVal, uomVal, noteText, rateVal = '') {
@@ -1646,42 +1657,157 @@
       renderKharchSheet();
     }
 
-    function renderCalcSheet() {
-      const growing = state.crops.filter(c => c.status === 'growing');
+    // Live calculation helpers (input focus khoye bina sirf result box update karne ke liye)
+    function computeCalcKhadView() {
+      const count = parseFloat(calcState.layoutCount) || 0;
+      const unitObj = LAYOUT_TYPES.find(x => x.key === calcState.layoutType) || LAYOUT_TYPES[2];
+      const unitShort = unitObj.short;
+
+      let totalBags = 0;
+      let totalKg = 0;
+      const mixSummaryParts = [];
+      calcState.khadMix.forEach(m => {
+        const b = parseFloat(m.bags) || 0;
+        const wt = parseFloat(m.bagWt) || 50;
+        if (b > 0) {
+          totalBags += b;
+          totalKg += b * wt;
+          mixSummaryParts.push(`${b} ${m.name || 'Khad'}`);
+        }
+      });
+      totalBags = +totalBags.toFixed(2);
+      totalKg = +totalKg.toFixed(1);
+
+      const baltiCount = calcState.baltiMode === 'counted'
+        ? (parseFloat(calcState.totalBalti) || 0)
+        : ((parseFloat(calcState.kgPerBalti) || 0) > 0 ? +(totalKg / parseFloat(calcState.kgPerBalti)).toFixed(1) : 0);
+
+      const rowsPerBalti = (count > 0 && baltiCount > 0) ? (count / baltiCount) : 0;
+      const kgPerBaltiActual = (totalKg > 0 && baltiCount > 0) ? +(totalKg / baltiCount).toFixed(1) : 0;
+      const halfBalti = baltiCount > 0 ? +(baltiCount / 2).toFixed(1) : 0;
+      const halfRows = count > 0 ? Math.round(count / 2) : 0;
+      const kgPerRow = (count > 0 && totalKg > 0) ? (totalKg / count) : 0;
+      const mixNote = `Mix: ${mixSummaryParts.join(' + ')} (${baltiCount} Balti, ${count} ${unitShort})`;
+
+      const summaryHtml = `
+        <span>Kul Mix: <strong class="text-ink">${totalBags} Bori</strong></span>
+        <span>Kul Wajan: <strong class="text-ink">${totalKg} Kg</strong></span>
+      `;
+
+      const resultHtml = `
+        <div class="rounded-2xl border-2 border-emerald-300 bg-emerald-50/90 p-3.5 space-y-2.5">
+          ${count > 0 && baltiCount > 0 ? `
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <p class="text-[11px] font-extrabold text-emerald-900">1 Balti mein kitni ${unitShort} dalni hai:</p>
+                <p class="text-2xl font-extrabold text-[#0A3628] tabular mt-0.5">${rowsPerBalti.toFixed(1)} ${unitShort} / Balti</p>
+                <p class="text-[10.5px] font-bold text-emerald-800 mt-0.5">
+                  Lagbhag <strong>${Math.floor(rowsPerBalti)}–${Math.ceil(rowsPerBalti)} ${unitShort}</strong> mein 1 balti barabar khatam karein
+                </p>
+              </div>
+              <span class="px-2.5 py-1 rounded-xl bg-white border border-emerald-200 text-xs font-extrabold text-emerald-900 tabular shrink-0">${baltiCount} Balti</span>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5 bg-white rounded-xl p-2 text-center border border-emerald-200/70">
+              <div><p class="text-[9.5px] font-bold text-mute">1 Balti Wajan</p><p class="text-xs font-extrabold text-ink tabular">${kgPerBaltiActual} kg</p></div>
+              <div class="border-x border-line"><p class="text-[9.5px] font-bold text-mute">Adha Khet (${halfRows})</p><p class="text-xs font-extrabold text-emerald-700 tabular">${halfBalti} Balti</p></div>
+              <div><p class="text-[9.5px] font-bold text-mute">1 ${unitShort} mein</p><p class="text-xs font-extrabold text-ink tabular">${kgPerRow >= 1 ? kgPerRow.toFixed(2)+' kg' : Math.round(kgPerRow*1000)+' gm'}</p></div>
+            </div>
+            ${totalBags > 0 ? `
+              <button type="button" onclick="calcToExpense('khad', ${totalBags}, 'Bori', '${escHtml(mixNote).replace(/'/g, '')}')" class="w-full py-2.5 rounded-xl bg-[#0A3628] text-white text-xs font-extrabold shadow-sm">
+                + ${totalBags} Bori Khaad Kharch Mein Jodein
+              </button>
+            ` : ''}
+          ` : `
+            <p class="text-xs font-bold text-emerald-900 text-center py-2">Upar Kul ${unitShort} ginti (jaise 220) aur Mix ki hui Balti (jaise 9) daalein — turant 1 Balti ki ${unitShort} nikal aayegi.</p>
+          `}
+        </div>
+      `;
+
+      return { summaryHtml, resultHtml };
+    }
+
+    function computeCalcSprayResultHtml() {
       const count = parseFloat(calcState.layoutCount) || 0;
       const bigha = parseFloat(calcState.areaBigha) || 0;
+      const unitObj = LAYOUT_TYPES.find(x => x.key === calcState.layoutType) || LAYOUT_TYPES[2];
+      const unitShort = unitObj.short;
+
+      const tPerBg = parseFloat(calcState.tanksPerBigha) || 0;
+      const totalTanks = calcState.sprayMode === 'per_bigha'
+        ? (bigha > 0 && tPerBg > 0 ? +(bigha * tPerBg).toFixed(1) : 0)
+        : (parseFloat(calcState.manualTotalTanks) || 0);
+
+      const rowsPerTank = (count > 0 && totalTanks > 0) ? (count / totalTanks) : 0;
+      const tankL = parseFloat(calcState.tankLitre) || 16;
+      const totalWaterL = Math.round(totalTanks * tankL);
+      const laborRate = parseFloat(calcState.sprayLaborRate) || 0;
+      const totalLabor = Math.round(totalTanks * laborRate);
+
+      const medTotals = calcState.medicines.map(m => {
+        const dose = parseFloat(m.dose) || 0;
+        const total = dose * totalTanks;
+        let fmt = '0';
+        if (m.unit === 'ml') fmt = total >= 1000 ? `${(total / 1000).toFixed(2)} Litre (${Math.round(total)} ml)` : `${Math.round(total)} ml`;
+        else fmt = total >= 1000 ? `${(total / 1000).toFixed(2)} Kg (${Math.round(total)} gm)` : `${Math.round(total)} gm`;
+        return { name: m.name || 'Dawai', fmt, total, unit: m.unit };
+      });
+
+      return `
+        <div class="rounded-2xl border-2 border-purple-300 bg-purple-50/90 p-3.5 space-y-2.5">
+          ${totalTanks > 0 ? `
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <p class="text-[11px] font-extrabold text-purple-900">${count > 0 ? `1 Tanki mein kitni ${unitShort} karni hai:` : 'Kul Tanki Zaroorat:'}</p>
+                <p class="text-2xl font-extrabold text-purple-950 tabular mt-0.5">
+                  ${count > 0 ? `${rowsPerTank.toFixed(1)} ${unitShort} / Tanki` : `${totalTanks} Tanki`}
+                </p>
+                <p class="text-[10.5px] font-bold text-purple-800 mt-0.5">
+                  Kul <strong>${totalTanks} Tanki</strong> (${totalWaterL} Litre Paani)${calcState.sprayMode==='per_bigha' && bigha > 0 ? ` · ${bigha} Bg × ${tPerBg}/Bg` : ''}
+                </p>
+              </div>
+              ${totalLabor > 0 ? `<span class="px-2.5 py-1 rounded-xl bg-white border border-purple-200 text-xs font-extrabold text-purple-900 tabular shrink-0">${fmtINR(totalLabor)}</span>` : ''}
+            </div>
+            <div class="space-y-1.5 pt-2 border-t border-purple-200/80">
+              ${medTotals.filter(m => m.total > 0).map(m => `
+                <div class="bg-white rounded-xl px-3 py-2 border border-purple-100 flex items-center justify-between text-xs">
+                  <span class="font-extrabold text-ink">${escHtml(m.name)}</span>
+                  <span class="font-extrabold text-purple-900 tabular">${m.fmt}</span>
+                </div>
+              `).join('')}
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button type="button" onclick="calcToExpense('dawai', 1, 'Litre', '${escHtml(medTotals.map(m => m.name + ': ' + m.fmt).join(', ')).replace(/'/g, '')}')" class="py-2.5 rounded-xl bg-purple-700 text-white text-[11px] font-extrabold shadow-sm">+ Dawai Kharch</button>
+              <button type="button" onclick="calcToExpense('spray_labor', ${totalTanks}, 'Tanki', 'Spray (${totalTanks} Tanki, ${count} ${unitShort})', '${laborRate || ''}')" class="py-2.5 rounded-xl bg-[#0A3628] text-white text-[11px] font-extrabold shadow-sm">+ Spray Majdoori</button>
+            </div>
+          ` : `
+            <p class="text-xs font-bold text-purple-900 text-center py-2">Upar Bigha, Kul ${unitShort} aur 1 Bigha mein Tanki (jaise 5) daalein — 1 Tanki ki ${unitShort} turant nikal aayegi.</p>
+          `}
+        </div>
+      `;
+    }
+
+    function updateCalcResultsOnly() {
+      const resEl = document.getElementById('calc-result-box');
+      if (!resEl) return;
+      if (calcState.tab === 'khad') {
+        const kv = computeCalcKhadView();
+        const sumEl = document.getElementById('calc-khad-mix-summary');
+        if (sumEl) sumEl.innerHTML = kv.summaryHtml;
+        resEl.innerHTML = kv.resultHtml;
+      } else {
+        resEl.innerHTML = computeCalcSprayResultHtml();
+      }
+    }
+
+    function renderCalcSheet() {
+      const growing = state.crops.filter(c => c.status === 'growing');
       const unitObj = LAYOUT_TYPES.find(x => x.key === calcState.layoutType) || LAYOUT_TYPES[2];
       const unitShort = unitObj.short;
 
       let bodyTabHtml = '';
 
       if (calcState.tab === 'khad') {
-        let totalBags = 0;
-        let totalKg = 0;
-        const mixSummaryParts = [];
-        calcState.khadMix.forEach(m => {
-          const b = parseFloat(m.bags) || 0;
-          const wt = parseFloat(m.bagWt) || 50;
-          if (b > 0) {
-            totalBags += b;
-            totalKg += b * wt;
-            mixSummaryParts.push(`${b} ${m.name || 'Khad'}`);
-          }
-        });
-        totalBags = +totalBags.toFixed(2);
-        totalKg = +totalKg.toFixed(1);
-
-        const baltiCount = calcState.baltiMode === 'counted'
-          ? (parseFloat(calcState.totalBalti) || 0)
-          : ((parseFloat(calcState.kgPerBalti) || 0) > 0 ? +(totalKg / parseFloat(calcState.kgPerBalti)).toFixed(1) : 0);
-
-        const rowsPerBalti = (count > 0 && baltiCount > 0) ? (count / baltiCount) : 0;
-        const kgPerBaltiActual = (totalKg > 0 && baltiCount > 0) ? +(totalKg / baltiCount).toFixed(1) : 0;
-        const halfBalti = baltiCount > 0 ? +(baltiCount / 2).toFixed(1) : 0;
-        const halfRows = count > 0 ? Math.round(count / 2) : 0;
-        const kgPerRow = (count > 0 && totalKg > 0) ? (totalKg / count) : 0;
-
-        const mixNote = `Mix: ${mixSummaryParts.join(' + ')} (${baltiCount} Balti, ${count} ${unitShort})`;
+        const kv = computeCalcKhadView();
 
         bodyTabHtml = `
           <!-- Step 1: Mix Khaad List -->
@@ -1693,9 +1819,9 @@
             <div class="space-y-1.5">
               ${calcState.khadMix.map((m, idx) => `
                 <div class="grid grid-cols-12 gap-1.5 items-center">
-                  <input type="text" value="${escHtml(m.name)}" onchange="updateCalcKhadRow(${idx},'name',this.value)" placeholder="Khaad naam" class="col-span-5 bg-white border border-line rounded-xl px-2 py-2 text-xs font-bold">
-                  <input type="number" step="0.25" value="${escHtml(m.bags)}" oninput="updateCalcKhadRow(${idx},'bags',this.value)" placeholder="Bori" class="col-span-3 bg-white border border-line rounded-xl px-2 py-2 text-xs font-extrabold tabular">
-                  <select onchange="updateCalcKhadRow(${idx},'bagWt',this.value)" class="col-span-3 bg-white border border-line rounded-xl px-1.5 py-2 text-[11px] font-bold">
+                  <input type="text" value="${escHtml(m.name)}" oninput="updateCalcKhadRow(${idx},'name',this.value,true)" placeholder="Khaad naam" class="col-span-5 bg-white border border-line rounded-xl px-2 py-2 text-xs font-bold">
+                  <input type="number" step="0.25" value="${escHtml(m.bags)}" oninput="updateCalcKhadRow(${idx},'bags',this.value,true)" placeholder="Bori" class="col-span-3 bg-white border border-line rounded-xl px-2 py-2 text-xs font-extrabold tabular">
+                  <select onchange="updateCalcKhadRow(${idx},'bagWt',this.value,true)" class="col-span-3 bg-white border border-line rounded-xl px-1.5 py-2 text-[11px] font-bold">
                     <option value="50" ${String(m.bagWt)==='50'?'selected':''}>50 kg</option>
                     <option value="45" ${String(m.bagWt)==='45'?'selected':''}>45 kg</option>
                     <option value="25" ${String(m.bagWt)==='25'?'selected':''}>25 kg</option>
@@ -1705,9 +1831,8 @@
                 </div>
               `).join('')}
             </div>
-            <div class="flex items-center justify-between text-[11px] font-bold text-sub pt-1 border-t border-line/70 tabular">
-              <span>Kul Mix: <strong class="text-ink">${totalBags} Bori</strong></span>
-              <span>Kul Wajan: <strong class="text-ink">${totalKg} Kg</strong></span>
+            <div id="calc-khad-mix-summary" class="flex items-center justify-between text-[11px] font-bold text-sub pt-1 border-t border-line/70 tabular">
+              ${kv.summaryHtml}
             </div>
           </div>
 
@@ -1721,66 +1846,20 @@
             ${calcState.baltiMode === 'counted' ? `
               <div>
                 <label class="block text-[10px] font-bold text-sub mb-1">Mix karne par kul kitni Balti nikli?</label>
-                <input type="number" step="0.5" value="${escHtml(calcState.totalBalti)}" oninput="calcState.totalBalti=this.value; renderCalcSheet()" placeholder="e.g. 9" class="w-full bg-white border border-emerald-400 rounded-xl px-3 py-2.5 text-sm font-extrabold tabular text-ink">
+                <input type="number" step="0.5" value="${escHtml(calcState.totalBalti)}" oninput="calcState.totalBalti=this.value; updateCalcResultsOnly()" placeholder="e.g. 9" class="w-full bg-white border border-emerald-400 rounded-xl px-3 py-2.5 text-sm font-extrabold tabular text-ink">
               </div>
             ` : `
               <div>
                 <label class="block text-[10px] font-bold text-sub mb-1">1 Balti mein kitna Kg khaad aata hai?</label>
-                <input type="number" step="0.5" value="${escHtml(calcState.kgPerBalti)}" oninput="calcState.kgPerBalti=this.value; renderCalcSheet()" placeholder="e.g. 14" class="w-full bg-white border border-emerald-400 rounded-xl px-3 py-2.5 text-sm font-extrabold tabular text-ink">
+                <input type="number" step="0.5" value="${escHtml(calcState.kgPerBalti)}" oninput="calcState.kgPerBalti=this.value; updateCalcResultsOnly()" placeholder="e.g. 14" class="w-full bg-white border border-emerald-400 rounded-xl px-3 py-2.5 text-sm font-extrabold tabular text-ink">
               </div>
             `}
           </div>
 
           <!-- Step 3: Balti -> Row Result -->
-          <div class="rounded-2xl border-2 border-emerald-300 bg-emerald-50/90 p-3.5 space-y-2.5">
-            ${count > 0 && baltiCount > 0 ? `
-              <div class="flex items-start justify-between gap-2">
-                <div>
-                  <p class="text-[11px] font-extrabold text-emerald-900">1 Balti mein kitni ${unitShort} dalni hai:</p>
-                  <p class="text-2xl font-extrabold text-[#0A3628] tabular mt-0.5">${rowsPerBalti.toFixed(1)} ${unitShort} / Balti</p>
-                  <p class="text-[10.5px] font-bold text-emerald-800 mt-0.5">
-                    Lagbhag <strong>${Math.floor(rowsPerBalti)}–${Math.ceil(rowsPerBalti)} ${unitShort}</strong> mein 1 balti barabar khatam karein
-                  </p>
-                </div>
-                <span class="px-2.5 py-1 rounded-xl bg-white border border-emerald-200 text-xs font-extrabold text-emerald-900 tabular shrink-0">${baltiCount} Balti</span>
-              </div>
-              <div class="grid grid-cols-3 gap-1.5 bg-white rounded-xl p-2 text-center border border-emerald-200/70">
-                <div><p class="text-[9.5px] font-bold text-mute">1 Balti Wajan</p><p class="text-xs font-extrabold text-ink tabular">${kgPerBaltiActual} kg</p></div>
-                <div class="border-x border-line"><p class="text-[9.5px] font-bold text-mute">Adha Khet (${halfRows})</p><p class="text-xs font-extrabold text-emerald-700 tabular">${halfBalti} Balti</p></div>
-                <div><p class="text-[9.5px] font-bold text-mute">1 ${unitShort} mein</p><p class="text-xs font-extrabold text-ink tabular">${kgPerRow >= 1 ? kgPerRow.toFixed(2)+' kg' : Math.round(kgPerRow*1000)+' gm'}</p></div>
-              </div>
-              ${totalBags > 0 ? `
-                <button type="button" onclick="calcToExpense('khad', ${totalBags}, 'Bori', '${escHtml(mixNote).replace(/'/g, '')}')" class="w-full py-2.5 rounded-xl bg-[#0A3628] text-white text-xs font-extrabold shadow-sm">
-                  + ${totalBags} Bori Khaad Kharch Mein Jodein
-                </button>
-              ` : ''}
-            ` : `
-              <p class="text-xs font-bold text-emerald-900 text-center py-2">Upar Kul ${unitShort} ginti (jaise 220) aur Mix ki hui Balti (jaise 9) daalein — turant 1 Balti ki ${unitShort} nikal aayegi.</p>
-            `}
-          </div>
+          <div id="calc-result-box">${kv.resultHtml}</div>
         `;
       } else {
-        // SPRAY TAB: Tanki/Bigha -> 1 Tanki mein kitni Row
-        const tPerBg = parseFloat(calcState.tanksPerBigha) || 0;
-        const totalTanks = calcState.sprayMode === 'per_bigha'
-          ? (bigha > 0 && tPerBg > 0 ? +(bigha * tPerBg).toFixed(1) : 0)
-          : (parseFloat(calcState.manualTotalTanks) || 0);
-
-        const rowsPerTank = (count > 0 && totalTanks > 0) ? (count / totalTanks) : 0;
-        const tankL = parseFloat(calcState.tankLitre) || 16;
-        const totalWaterL = Math.round(totalTanks * tankL);
-        const laborRate = parseFloat(calcState.sprayLaborRate) || 0;
-        const totalLabor = Math.round(totalTanks * laborRate);
-
-        const medTotals = calcState.medicines.map(m => {
-          const dose = parseFloat(m.dose) || 0;
-          const total = dose * totalTanks;
-          let fmt = '0';
-          if (m.unit === 'ml') fmt = total >= 1000 ? `${(total / 1000).toFixed(2)} Litre (${Math.round(total)} ml)` : `${Math.round(total)} ml`;
-          else fmt = total >= 1000 ? `${(total / 1000).toFixed(2)} Kg (${Math.round(total)} gm)` : `${Math.round(total)} gm`;
-          return { name: m.name || 'Dawai', fmt, total, unit: m.unit };
-        });
-
         bodyTabHtml = `
           <!-- Step 1: Tanki / Bigha -->
           <div class="bg-canvas/55 border border-line rounded-2xl p-3 space-y-2.5">
@@ -1792,17 +1871,17 @@
               ${calcState.sprayMode === 'per_bigha' ? `
                 <div>
                   <label class="block text-[10px] font-bold text-sub mb-1">1 Bigha mein Tanki</label>
-                  <input type="number" step="0.5" value="${escHtml(calcState.tanksPerBigha)}" oninput="calcState.tanksPerBigha=this.value; renderCalcSheet()" placeholder="e.g. 5" class="w-full bg-white border border-purple-300 rounded-xl px-3 py-2 text-xs font-extrabold tabular">
+                  <input type="number" step="0.5" value="${escHtml(calcState.tanksPerBigha)}" oninput="calcState.tanksPerBigha=this.value; updateCalcResultsOnly()" placeholder="e.g. 5" class="w-full bg-white border border-purple-300 rounded-xl px-3 py-2 text-xs font-extrabold tabular">
                 </div>
               ` : `
                 <div>
                   <label class="block text-[10px] font-bold text-sub mb-1">Kul Tanki (Poore Khet)</label>
-                  <input type="number" step="0.5" value="${escHtml(calcState.manualTotalTanks)}" oninput="calcState.manualTotalTanks=this.value; renderCalcSheet()" placeholder="e.g. 20" class="w-full bg-white border border-purple-300 rounded-xl px-3 py-2 text-xs font-extrabold tabular">
+                  <input type="number" step="0.5" value="${escHtml(calcState.manualTotalTanks)}" oninput="calcState.manualTotalTanks=this.value; updateCalcResultsOnly()" placeholder="e.g. 20" class="w-full bg-white border border-purple-300 rounded-xl px-3 py-2 text-xs font-extrabold tabular">
                 </div>
               `}
               <div>
                 <label class="block text-[10px] font-bold text-sub mb-1">Pump Size (Litre)</label>
-                <select onchange="calcState.tankLitre=this.value; renderCalcSheet()" class="w-full bg-white border border-line rounded-xl px-2.5 py-2 text-xs font-bold">
+                <select onchange="calcState.tankLitre=this.value; updateCalcResultsOnly()" class="w-full bg-white border border-line rounded-xl px-2.5 py-2 text-xs font-bold">
                   <option value="15" ${calcState.tankLitre==='15'?'selected':''}>15 Litre Pump</option>
                   <option value="16" ${calcState.tankLitre==='16'?'selected':''}>16 Litre Pump</option>
                   <option value="18" ${calcState.tankLitre==='18'?'selected':''}>18 Litre Pump</option>
@@ -1821,9 +1900,9 @@
             <div class="space-y-1.5">
               ${calcState.medicines.map((m, idx) => `
                 <div class="grid grid-cols-12 gap-1.5 items-center">
-                  <input type="text" value="${escHtml(m.name)}" onchange="updateCalcMedRow(${idx},'name',this.value)" placeholder="Dawai / Tonic" class="col-span-5 bg-white border border-line rounded-xl px-2 py-2 text-xs font-bold">
-                  <input type="number" step="1" value="${escHtml(m.dose)}" oninput="updateCalcMedRow(${idx},'dose',this.value)" placeholder="Dose" class="col-span-3 bg-white border border-line rounded-xl px-2 py-2 text-xs font-extrabold tabular">
-                  <select onchange="updateCalcMedRow(${idx},'unit',this.value)" class="col-span-3 bg-white border border-line rounded-xl px-1.5 py-2 text-xs font-bold">
+                  <input type="text" value="${escHtml(m.name)}" oninput="updateCalcMedRow(${idx},'name',this.value,true)" placeholder="Dawai / Tonic" class="col-span-5 bg-white border border-line rounded-xl px-2 py-2 text-xs font-bold">
+                  <input type="number" step="1" value="${escHtml(m.dose)}" oninput="updateCalcMedRow(${idx},'dose',this.value,true)" placeholder="Dose" class="col-span-3 bg-white border border-line rounded-xl px-2 py-2 text-xs font-extrabold tabular">
+                  <select onchange="updateCalcMedRow(${idx},'unit',this.value,true)" class="col-span-3 bg-white border border-line rounded-xl px-1.5 py-2 text-xs font-bold">
                     <option value="ml" ${m.unit==='ml'?'selected':''}>ml</option>
                     <option value="gm" ${m.unit==='gm'?'selected':''}>gm</option>
                   </select>
@@ -1833,41 +1912,12 @@
             </div>
             <div class="pt-1">
               <label class="block text-[10px] font-bold text-sub mb-1">Spray Majdoori Rate (₹ / Tanki — Optional)</label>
-              <input type="number" value="${escHtml(calcState.sprayLaborRate)}" oninput="calcState.sprayLaborRate=this.value; renderCalcSheet()" placeholder="e.g. 25" class="w-full bg-white border border-line rounded-xl px-3 py-1.5 text-xs font-bold tabular">
+              <input type="number" value="${escHtml(calcState.sprayLaborRate)}" oninput="calcState.sprayLaborRate=this.value; updateCalcResultsOnly()" placeholder="e.g. 25" class="w-full bg-white border border-line rounded-xl px-3 py-1.5 text-xs font-bold tabular">
             </div>
           </div>
 
           <!-- Step 3: Spray Result -->
-          <div class="rounded-2xl border-2 border-purple-300 bg-purple-50/90 p-3.5 space-y-2.5">
-            ${totalTanks > 0 ? `
-              <div class="flex items-start justify-between gap-2">
-                <div>
-                  <p class="text-[11px] font-extrabold text-purple-900">${count > 0 ? `1 Tanki mein kitni ${unitShort} karni hai:` : 'Kul Tanki Zaroorat:'}</p>
-                  <p class="text-2xl font-extrabold text-purple-950 tabular mt-0.5">
-                    ${count > 0 ? `${rowsPerTank.toFixed(1)} ${unitShort} / Tanki` : `${totalTanks} Tanki`}
-                  </p>
-                  <p class="text-[10.5px] font-bold text-purple-800 mt-0.5">
-                    Kul <strong>${totalTanks} Tanki</strong> (${totalWaterL} Litre Paani)${calcState.sprayMode==='per_bigha' && bigha > 0 ? ` · ${bigha} Bg × ${tPerBg}/Bg` : ''}
-                  </p>
-                </div>
-                ${totalLabor > 0 ? `<span class="px-2.5 py-1 rounded-xl bg-white border border-purple-200 text-xs font-extrabold text-purple-900 tabular shrink-0">${fmtINR(totalLabor)}</span>` : ''}
-              </div>
-              <div class="space-y-1.5 pt-2 border-t border-purple-200/80">
-                ${medTotals.filter(m => m.total > 0).map(m => `
-                  <div class="bg-white rounded-xl px-3 py-2 border border-purple-100 flex items-center justify-between text-xs">
-                    <span class="font-extrabold text-ink">${escHtml(m.name)}</span>
-                    <span class="font-extrabold text-purple-900 tabular">${m.fmt}</span>
-                  </div>
-                `).join('')}
-              </div>
-              <div class="grid grid-cols-2 gap-2 pt-1">
-                <button type="button" onclick="calcToExpense('dawai', 1, 'Litre', '${escHtml(medTotals.map(m => m.name + ': ' + m.fmt).join(', ')).replace(/'/g, '')}')" class="py-2.5 rounded-xl bg-purple-700 text-white text-[11px] font-extrabold shadow-sm">+ Dawai Kharch</button>
-                <button type="button" onclick="calcToExpense('spray_labor', ${totalTanks}, 'Tanki', 'Spray (${totalTanks} Tanki, ${count} ${unitShort})', '${laborRate || ''}')" class="py-2.5 rounded-xl bg-[#0A3628] text-white text-[11px] font-extrabold shadow-sm">+ Spray Majdoori</button>
-              </div>
-            ` : `
-              <p class="text-xs font-bold text-purple-900 text-center py-2">Upar Bigha, Kul ${unitShort} aur 1 Bigha mein Tanki (jaise 5) daalein — 1 Tanki ki ${unitShort} turant nikal aayegi.</p>
-            `}
-          </div>
+          <div id="calc-result-box">${computeCalcSprayResultHtml()}</div>
         `;
       }
 
@@ -1895,11 +1945,11 @@
               </div>
               <div>
                 <label class="block text-[9.5px] font-bold text-mute mb-0.5">Kul ${unitShort}</label>
-                <input type="number" step="1" value="${escHtml(calcState.layoutCount)}" oninput="calcState.layoutCount=this.value; renderCalcSheet()" placeholder="e.g. 220" class="w-full bg-white border border-line rounded-xl px-2.5 py-2 text-xs font-extrabold tabular">
+                <input type="number" step="1" value="${escHtml(calcState.layoutCount)}" oninput="calcState.layoutCount=this.value; updateCalcResultsOnly()" placeholder="e.g. 220" class="w-full bg-white border border-line rounded-xl px-2.5 py-2 text-xs font-extrabold tabular">
               </div>
               <div>
                 <label class="block text-[9.5px] font-bold text-mute mb-0.5">Rakba (Bigha)</label>
-                <input type="number" step="0.1" value="${escHtml(calcState.areaBigha)}" oninput="calcState.areaBigha=this.value; renderCalcSheet()" placeholder="e.g. 4" class="w-full bg-white border border-line rounded-xl px-2.5 py-2 text-xs font-extrabold tabular">
+                <input type="number" step="0.1" value="${escHtml(calcState.areaBigha)}" oninput="calcState.areaBigha=this.value; updateCalcResultsOnly()" placeholder="e.g. 4" class="w-full bg-white border border-line rounded-xl px-2.5 py-2 text-xs font-extrabold tabular">
               </div>
             </div>
           </div>
