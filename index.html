@@ -4,14 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="application-name" content="KhetiHisab" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="KhetiHisab" />
   <meta name="theme-color" content="#0A3628" />
   <title>KhetiHisab - Fasal & Kharch Tracker</title>
   <!-- Alag App Install ke liye relative manifest.json (GitHub folder mein rakhein) -->
   <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230A3628'/%3E%3Cpath d='M18 48h28M32 48V24M32 34c-8 0-14-6-14-14 8 0 14 6 14 14ZM32 28c8 0 14-6 14-14-8 0-14 6-14 14Z' stroke='%236EE7B7' stroke-width='4.2' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
-  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%230A3628'/%3E%3Cpath d='M50 135h80M90 135V68M90 95c-22 0-38-16-38-38 22 0 38 16 38 38ZM90 78c22 0 38-16 38-38-22 0-38 16-38 38Z' stroke='%236EE7B7' stroke-width='11' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -95,6 +96,11 @@
               </div>
             </div>
             <div class="flex items-center gap-1.5">
+              <!-- Native PWA Install Button (Auto shows when installable) -->
+              <button id="btn-pwa-install" onclick="triggerPwaInstall()" class="hidden px-2.5 py-1.5 rounded-xl bg-emerald-400 text-[#0A3628] text-[11px] font-extrabold flex items-center gap-1 shadow-sm transition active:scale-95">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Install
+              </button>
               <button onclick="openSettingsSheet('data')" title="Backup & Restore" class="px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-[11px] font-bold flex items-center gap-1 transition">
                 <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                 Backup
@@ -305,6 +311,98 @@
   </div>
 
   <script>
+    // ==================== PWA INSTALL & SERVICE WORKER ====================
+    let deferredPwaPrompt = null;
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPwaPrompt = e;
+      const btn = document.getElementById('btn-pwa-install');
+      if (btn) btn.classList.remove('hidden');
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredPwaPrompt = null;
+      const btn = document.getElementById('btn-pwa-install');
+      if (btn) btn.classList.add('hidden');
+      showToast('KhetiHisab App install ho gayi!');
+    });
+
+    async function triggerPwaInstall() {
+      if (!deferredPwaPrompt) {
+        showToast('Chrome menu (⋮) se Install App dabayein');
+        return;
+      }
+      deferredPwaPrompt.prompt();
+      const { outcome } = await deferredPwaPrompt.userChoice;
+      if (outcome === 'accepted') {
+        deferredPwaPrompt = null;
+        const btn = document.getElementById('btn-pwa-install');
+        if (btn) btn.classList.add('hidden');
+      }
+    }
+
+    // 1-Click Real PNG App Icon Generator (192x192 & 512x512 for Android Chrome WebAPK)
+    function downloadPngIcon(size) {
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      // Full Emerald Background (Android maskable safe)
+      const grad = ctx.createLinearGradient(0, 0, size, size);
+      grad.addColorStop(0, '#0A3628');
+      grad.addColorStop(1, '#156348');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+
+      // Sprout Icon in Mint Green (#6EE7B7)
+      const s = size / 512;
+      ctx.strokeStyle = '#6EE7B7';
+      ctx.lineWidth = 30 * s;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      // Base line
+      ctx.beginPath();
+      ctx.moveTo(148 * s, 382 * s);
+      ctx.lineTo(364 * s, 382 * s);
+      ctx.stroke();
+
+      // Stem
+      ctx.beginPath();
+      ctx.moveTo(256 * s, 382 * s);
+      ctx.lineTo(256 * s, 200 * s);
+      ctx.stroke();
+
+      // Left leaf
+      ctx.beginPath();
+      ctx.moveTo(256 * s, 282 * s);
+      ctx.quadraticCurveTo(156 * s, 282 * s, 156 * s, 182 * s);
+      ctx.quadraticCurveTo(256 * s, 182 * s, 256 * s, 282 * s);
+      ctx.stroke();
+
+      // Right leaf
+      ctx.beginPath();
+      ctx.moveTo(256 * s, 234 * s);
+      ctx.quadraticCurveTo(356 * s, 234 * s, 356 * s, 134 * s);
+      ctx.quadraticCurveTo(256 * s, 134 * s, 256 * s, 234 * s);
+      ctx.stroke();
+
+      canvas.toBlob((blob) => {
+        if (!blob) return;
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `icon-${size}.png`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast(`icon-${size}.png download ho gaya!`);
+      }, 'image/png');
+    }
+
     // ==================== CONSTANTS & LIVE DATE HELPERS ====================
     function getTodayStr() {
       const now = new Date();
@@ -315,7 +413,7 @@
     }
 
     const TODAY = getTodayStr();
-    const STORAGE_KEY = 'khetihisab_live_v1'; // Fresh key — koi purana dummy data nahi aayega
+    const STORAGE_KEY = 'khetihisab_live_v1';
     const BIGHA_PER_ACRE = 1.5; // Local standard: 1 Acre = 1.5 Bigha
     const UOMS = ['Ghanta', 'Bigha', 'Acre', 'Quintal', 'Trip', 'Bori', 'Kg', 'Litre', 'Packet', 'Tanki', 'Din', 'Trolley', 'Nag', 'Lumpsum'];
 
@@ -759,7 +857,6 @@
         showToast('Confirm karne ke liye RESET likhein');
         return;
       }
-      // Purani saari keys bhi saaf karein
       try {
         localStorage.removeItem(STORAGE_KEY);
         localStorage.removeItem('khetihisab_v9_smart_hisab');
@@ -1982,8 +2079,8 @@
       catMgrEl.innerHTML = `
         <div class="flex items-center justify-between gap-2">
           <div>
-            <h3 class="text-xs font-extrabold uppercase tracking-wider text-sub">Backup, Restore & Reset</h3>
-            <p class="text-[11px] font-semibold text-mute mt-0.5">Data safe rakhein ya poora DB reset karein</p>
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-sub">Backup, Restore & App Icons</h3>
+            <p class="text-[11px] font-semibold text-mute mt-0.5">Data safe rakhein, PNG icon download ya DB reset karein</p>
           </div>
           <button onclick="openSettingsSheet('data')" class="px-3 py-1.5 rounded-xl bg-[#0A3628] text-white text-xs font-extrabold shrink-0">Open</button>
         </div>
@@ -2794,7 +2891,7 @@
       showToast(`${qty} Qtl bikri (${fmtINR(total)}) save ho gayi`);
     }
 
-    // 6. SETTINGS SHEET (KHET MASTER + CATEGORIES + BACKUP / RESTORE / FULL DB RESET)
+    // 6. SETTINGS SHEET (KHET MASTER + CATEGORIES + BACKUP / RESTORE / PWA ICONS / FULL DB RESET)
     function openSettingsSheet(tab = 'khet') {
       settingsTab = tab;
       const isClearConf = confirmDeleteKey === 'clear:txns';
@@ -2914,10 +3011,22 @@
             ` : ''}
           </div>
 
+          <!-- PWA APP ICONS GENERATOR (For GitHub/Vercel Install) -->
+          <div class="bg-amber-50/75 border border-amber-200 rounded-2xl p-3.5 space-y-2.5">
+            <div>
+              <p class="text-xs font-extrabold text-amber-950">3. App Install Icons (PNG Download)</p>
+              <p class="text-[10.5px] font-semibold text-amber-800 mt-0.5">Android Chrome install ke liye yeh dono PNG download karke GitHub repo mein upload karein</p>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="downloadPngIcon(192)" class="py-2 px-2.5 rounded-xl bg-amber-600 text-white text-xs font-extrabold">icon-192.png</button>
+              <button type="button" onclick="downloadPngIcon(512)" class="py-2 px-2.5 rounded-xl bg-amber-700 text-white text-xs font-extrabold">icon-512.png</button>
+            </div>
+          </div>
+
           <!-- FULL DB RESET (DANGER ZONE) -->
           <div class="bg-rose-50/75 border border-rose-200 rounded-2xl p-3.5 space-y-3">
             <div>
-              <p class="text-xs font-extrabold text-rose-900">3. Full Database Reset</p>
+              <p class="text-xs font-extrabold text-rose-900">4. Full Database Reset</p>
               <p class="text-[10.5px] font-semibold text-rose-700 mt-0.5">Reset karne se pehle upar se Backup zaroor download kar lein</p>
             </div>
 
@@ -2992,6 +3101,9 @@
     // ==================== INIT ====================
     window.onload = function () {
       switchTab('khet');
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+      }
     };
   </script>
 </body>
