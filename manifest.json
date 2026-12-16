@@ -1,17 +1,24 @@
 {
-  "id": "/kheti-hisab/",
+  "id": "/kheti-hisab/index.html",
   "name": "KhetiHisab - Fasal & Kharch",
   "short_name": "KhetiHisab",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#DFEAE3",
   "theme_color": "#0A3628",
   "icons": [
     {
-      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230A3628'/%3E%3Cpath d='M140 385h232M256 385V195M256 272c-64 0-110-46-110-110 64 0 110 46 110 110ZM256 225c64 0 110-46 110-110-64 0-110 46-110 110Z' stroke='%236EE7B7' stroke-width='30' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E",
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
       "sizes": "512x512",
-      "type": "image/svg+xml",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ]
