@@ -1235,4 +1235,1429 @@ function renderStockTab() {
         </div>
 
         ${isExp ? `
-          <div class="border-t border-gray-100 bg-gray-50/
+          <div class="border-t border-gray-100 bg-gray-50/70 p-3.5 space-y-3">
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div class="bg-white rounded-xl p-2 border border-gray-100">Kul Rakha: <b>${s.openQty ? 'Khula' : `${s.qtl} Qtl (${s.qty} Bori)`}</b></div>
+              <div class="bg-white rounded-xl p-2 border border-gray-100">Bika Hua: <b>${m.soldQtl} Qtl (${m.soldQty} Bori)</b></div>
+              <div class="bg-white rounded-xl p-2 border border-gray-100">Lagat: <b>${fmtINR(s.costBasis)}</b></div>
+              <div class="bg-white rounded-xl p-2 border border-gray-100">Rate: <b>${s.storageType==='ghar' ? '₹0' : `${fmtINR(s.rentRate)}/${s.rentUnit==='month'?'Mah':s.rentUnit==='qtl'?'Qtl/M':'Bori/M'}`}</b></div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="openSaleModal('${s.id}')" class="py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold">+ Mandi Bikri</button>
+              <button onclick="openBhavModal('${s.id}')" class="py-2 rounded-xl bg-amber-500 text-white text-xs font-bold">📈 Bhav Check</button>
+              ${s.storageType !== 'ghar' ? `<button onclick="openRentModal('${s.id}')" class="py-2 rounded-xl bg-sky-700 text-white text-xs font-bold">+ Kiraya Jama</button>` : `<button onclick="openShiftModal('${s.id}')" class="py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">🚚 Cold/Godown Shift</button>`}
+              <button onclick="openStockModal('${s.id}')" class="py-2 rounded-xl bg-white border border-gray-300 text-gray-800 text-xs font-bold">✏️ Edit Stock</button>
+            </div>
+
+            ${m.sales.length ? `
+              <div>
+                <div class="text-[11px] font-bold text-gray-500 mb-1">Mandi Bikri History (${m.sales.length})</div>
+                <div class="space-y-1">
+                  ${m.sales.map(sl => `
+                    <div class="bg-white rounded-lg px-2.5 py-1.5 border border-gray-100 flex justify-between items-center text-xs">
+                      <div>
+                        <b>${sl.qtl} Qtl</b> (${sl.qty} Bori) · <span class="text-emerald-700">${locFromLabel(sl.locationType)}</span>
+                        <div class="text-[10px] text-gray-500">${fmtDate(sl.date)} @ ${fmtINR(sl.ratePerQtl)}/Qtl</div>
+                      </div>
+                      <div class="text-right">
+                        <div class="font-extrabold text-emerald-700">${fmtINR(sl.netAmount)}</div>
+                        <button onclick="deleteSale('${sl.id}')" class="text-[10px] text-rose-600 font-bold">Delete</button>
+                      </div>
+                    </div>`).join('')}
+                </div>
+              </div>` : ''}
+
+            ${m.rents.length ? `
+              <div>
+                <div class="text-[11px] font-bold text-gray-500 mb-1">Kiraya Jama History (${m.rents.length})</div>
+                <div class="space-y-1">
+                  ${m.rents.map(rn => `
+                    <div class="bg-white rounded-lg px-2.5 py-1.5 border border-gray-100 flex justify-between items-center text-xs">
+                      <div><b>${fmtINR(rn.amount)}</b> · ${esc(rn.mode)} <span class="text-[10px] text-gray-500">(${fmtDate(rn.date)})</span></div>
+                      <button onclick="deleteRent('${rn.id}')" class="text-[10px] text-rose-600 font-bold">Delete</button>
+                    </div>`).join('')}
+                </div>
+              </div>` : ''}
+
+            <div class="flex justify-end pt-1 border-t border-gray-200/70">
+              <button onclick="deleteStock('${s.id}')" class="text-[11px] font-bold text-rose-600">🗑️ Stock Entry Delete</button>
+            </div>
+          </div>` : ''}
+      </div>`;
+  }).join('') : `
+    <div class="bg-white rounded-2xl p-6 text-center border border-dashed border-gray-300">
+      <div class="text-3xl mb-1">📦</div>
+      <p class="text-xs font-bold text-gray-700">Is section mein koi stock nahi hai.</p>
+    </div>`;
+
+  return `
+    <div class="bg-white rounded-2xl p-3 border border-gray-200 shadow-sm space-y-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <div class="text-sm font-extrabold text-gray-900">Stock & Bhandaran</div>
+          <div class="text-[11px] text-gray-500">Cold: <b class="text-sky-800">${+coldStats.qtl.toFixed(1)} Qtl</b> · Kiraya Baki: <b class="text-rose-700">${fmtINR(coldStats.pending)}</b></div>
+        </div>
+        <button onclick="openStockModal()" class="px-3 py-2 rounded-xl bg-emerald-800 text-white text-xs font-bold shrink-0">+ Purana Stock</button>
+      </div>
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex bg-gray-100 rounded-xl p-1 flex-1 text-xs font-bold">
+          <button onclick="ui.stockSubTab='khet';renderAll()" class="flex-1 py-1.5 rounded-lg ${ui.stockSubTab==='khet'?'bg-white text-emerald-800 shadow-xs':'text-gray-600'}">Khet se Aaya</button>
+          <button onclick="ui.stockSubTab='purana';renderAll()" class="flex-1 py-1.5 rounded-lg ${ui.stockSubTab==='purana'?'bg-white text-emerald-800 shadow-xs':'text-gray-600'}">Purana Stock</button>
+        </div>
+        ${list.length ? `<button onclick="toggleAllStocks()" class="px-2.5 py-2 rounded-xl bg-gray-100 text-[11px] font-bold text-gray-700">${allExpanded?'Band':'Kholein'}</button>` : ''}
+      </div>
+    </div>
+
+    <div class="space-y-2.5">${cards}</div>
+  `;
+}
+
+/* ---------- 3. REPORT TAB (R1-R8 + WHATSAPP ONLY) ---------- */
+function renderReportTab() {
+  const totalKharch = db.expenses.reduce((a,x) => a + num(x.amount), 0);
+  const totalBikri = db.sales.reduce((a,x) => a + num(x.netAmount), 0);
+  const totalIncome = db.incomes.reduce((a,x) => a + num(x.amount), 0);
+  let totalAccruedRent = 0, totalPendingRent = 0, totalRemQtl = 0;
+  db.stocks.forEach(s => { const m = calcStockMetrics(s); totalAccruedRent += m.accruedRent; totalPendingRent += m.pendingRent; totalRemQtl += m.remQtl; });
+
+  const totalOut = totalKharch + totalAccruedRent;
+  const totalIn = totalBikri + totalIncome;
+  const netPL = totalIn - totalOut;
+  const roi = totalOut > 0 ? Math.round((netPL / totalOut) * 100) : 0;
+
+  const cashOut = db.expenses.filter(e => e.payMode !== 'Udhaar').reduce((a,x) => a + num(x.amount), 0)
+                + db.payments.reduce((a,x) => a + num(x.amount), 0)
+                + db.rents.filter(r => r.mode !== 'Udhaar').reduce((a,x) => a + num(x.amount), 0);
+  const totalUdhaarBaki = db.parties.reduce((a,p) => a + getPartyStats(p.id).baki, 0);
+
+  const monthMap = {};
+  db.expenses.forEach(e => {
+    const mk = (e.date || todayStr()).slice(0,7);
+    if (!monthMap[mk]) monthMap[mk] = { cash: 0, udhaar: 0 };
+    if (e.payMode === 'Udhaar') monthMap[mk].udhaar += num(e.amount);
+    else monthMap[mk].cash += num(e.amount);
+  });
+  const months = Object.keys(monthMap).sort().slice(-6);
+  const maxMonthVal = Math.max(1, ...months.map(m => monthMap[m].cash + monthMap[m].udhaar));
+
+  const catMap = {};
+  db.expenses.forEach(e => { catMap[e.category] = (catMap[e.category] || 0) + num(e.amount); });
+  const topCats = Object.entries(catMap).sort((a,b) => b[1] - a[1]);
+
+  const partyRank = db.parties.map(p => {
+    const st = getPartyStats(p.id);
+    return { name: p.name, total: st.cashUpiTotal + st.udhaarTotal, baki: st.baki };
+  }).filter(x => x.total > 0).sort((a,b) => b.total - a.total);
+
+  const fasalRows = db.khets.filter(k => k.activeCrop).map(k => {
+    const cost = getActiveCropCost(k);
+    const perBg = k.bigha > 0 ? Math.round(cost / k.bigha) : cost;
+    return { khet: k.name, fasal: k.activeCrop.name, age: daysBetween(k.activeCrop.sowDate), bigha: k.bigha, cost, perBg };
+  });
+
+  return `
+    <button onclick="shareReportWhatsApp()" class="w-full py-3 rounded-2xl bg-emerald-700 text-white text-xs font-extrabold shadow-sm flex items-center justify-center gap-2">
+      📲 WhatsApp Par Report Summary Bhejein
+    </button>
+
+    <div class="bg-white rounded-2xl p-3.5 border border-gray-200 space-y-2.5">
+      <div class="flex items-center justify-between">
+        <h3 class="text-xs font-extrabold text-gray-800">R1. Asli Munafa / Nuksan (P&L)</h3>
+        <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full ${netPL>=0?'bg-emerald-100 text-emerald-800':'bg-rose-100 text-rose-700'}">ROI ${roi}%</span>
+      </div>
+      <div class="grid grid-cols-3 gap-2 text-center">
+        <div class="bg-gray-50 rounded-xl p-2"><div class="text-[10px] text-gray-500">Kul Lagat+Kiraya</div><div class="text-xs font-black text-gray-900">${fmtINR(totalOut)}</div></div>
+        <div class="bg-gray-50 rounded-xl p-2"><div class="text-[10px] text-gray-500">Bikri + Aamdani</div><div class="text-xs font-black text-emerald-700">${fmtINR(totalIn)}</div></div>
+        <div class="bg-gray-50 rounded-xl p-2"><div class="text-[10px] text-gray-500">Net Munafa</div><div class="text-xs font-black ${netPL>=0?'text-emerald-700':'text-rose-700'}">${fmtINR(netPL)}</div></div>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-2xl p-3.5 border border-gray-200">
+      <h3 class="text-xs font-extrabold text-gray-800 mb-2">R2. Cash Flow & Baki</h3>
+      <div class="grid grid-cols-3 gap-2 text-center text-xs">
+        <div class="bg-emerald-50 rounded-xl p-2"><div class="text-[10px] text-gray-600">Cash/UPI Diya</div><div class="font-black text-emerald-900">${fmtINR(cashOut)}</div></div>
+        <div class="bg-rose-50 rounded-xl p-2"><div class="text-[10px] text-gray-600">Dukan Udhaar</div><div class="font-black text-rose-700">${fmtINR(totalUdhaarBaki)}</div></div>
+        <div class="bg-sky-50 rounded-xl p-2"><div class="text-[10px] text-gray-600">Kiraya Baki</div><div class="font-black text-sky-900">${fmtINR(totalPendingRent)}</div></div>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-2xl p-3.5 border border-gray-200 space-y-2">
+      <h3 class="text-xs font-extrabold text-gray-800">R3. Mahina-wise Cash vs Udhaar</h3>
+      ${months.length ? months.map(m => {
+        const cW = Math.round((monthMap[m].cash / maxMonthVal) * 100);
+        const uW = Math.round((monthMap[m].udhaar / maxMonthVal) * 100);
+        return `
+          <div class="text-[11px]">
+            <div class="flex justify-between font-bold text-gray-700"><span>${m}</span><span>${fmtINR(monthMap[m].cash + monthMap[m].udhaar)}</span></div>
+            <div class="w-full h-2.5 bg-gray-100 rounded-full overflow-hidden flex mt-1">
+              <div style="width:${cW}%" class="bg-emerald-600 h-full"></div>
+              <div style="width:${uW}%" class="bg-amber-500 h-full"></div>
+            </div>
+          </div>`;
+      }).join('') : '<p class="text-xs text-gray-400">Abhi data nahi hai.</p>'}
+      <div class="flex gap-4 text-[10px] text-gray-500 pt-1"><span>🟢 Cash/UPI</span><span>🟠 Udhaar</span></div>
+    </div>
+
+    <div class="bg-white rounded-2xl p-3.5 border border-gray-200 space-y-2">
+      <h3 class="text-xs font-extrabold text-gray-800">R4. Category-wise Kharch</h3>
+      ${topCats.length ? topCats.map(([c,v]) => {
+        const pct = totalKharch ? Math.round((v / totalKharch) * 100) : 0;
+        return `
+          <div class="text-xs">
+            <div class="flex justify-between"><span>${esc(c)}</span><b>${fmtINR(v)} <span class="text-gray-400">(${pct}%)</span></b></div>
+            <div class="w-full h-1.5 bg-gray-100 rounded-full mt-1"><div style="width:${pct}%" class="h-full bg-emerald-700 rounded-full"></div></div>
+          </div>`;
+      }).join('') : '<p class="text-xs text-gray-400">Koi kharch darj nahi hai.</p>'}
+    </div>
+
+    <div class="bg-white rounded-2xl p-3.5 border border-gray-200 space-y-1.5">
+      <h3 class="text-xs font-extrabold text-gray-800">R5. Dukan / Party Kharid Ranking</h3>
+      ${partyRank.length ? partyRank.slice(0,6).map((p,i) => `
+        <div class="flex justify-between text-xs py-1 border-b border-gray-50">
+          <span>${i+1}. <b>${esc(p.name)}</b></span>
+          <span>${fmtINR(p.total)} ${p.baki>0 ? `<span class="text-rose-600 font-bold">(Baki ${fmtINR(p.baki)})</span>` : '<span class="text-emerald-700 font-bold">(Chukta)</span>'}</span>
+        </div>`).join('') : '<p class="text-xs text-gray-400">Koi party kharid nahi hai.</p>'}
+    </div>
+
+    <div class="bg-white rounded-2xl p-3.5 border border-gray-200 space-y-2">
+      <h3 class="text-xs font-extrabold text-gray-800">R6–R8. Active Fasal Tulna (₹ / Bigha) & Stock</h3>
+      ${fasalRows.length ? fasalRows.map(r => `
+        <div class="flex justify-between items-center text-xs bg-gray-50 rounded-xl px-2.5 py-2">
+          <div><b>${esc(r.khet)}</b> · ${esc(r.fasal)} <span class="text-emerald-700 font-bold">(${r.age}d)</span></div>
+          <div class="text-right"><b>${fmtINR(r.perBg)}/Bg</b><div class="text-[10px] text-gray-500">Kul ${fmtINR(r.cost)}</div></div>
+        </div>`).join('') : '<p class="text-xs text-gray-400">Koi active fasal nahi hai.</p>'}
+      <div class="text-xs bg-sky-50 text-sky-900 rounded-xl p-2.5 flex justify-between font-bold">
+        <span>Bacha Stock: ${+totalRemQtl.toFixed(1)} Qtl</span>
+        <span>Kul Kiraya: ${fmtINR(totalAccruedRent)}</span>
+      </div>
+    </div>
+  `;
+}
+
+/* ---------- 4. UDHAAR TAB ---------- */
+function renderUdhaarTab() {
+  const totalBaki = db.parties.reduce((a,p) => a + getPartyStats(p.id).baki, 0);
+
+  const chuktaHistory = [
+    ...db.payments.map(pm => ({
+      kind: 'jama', id: pm.id, date: pm.date, partyId: pm.partyId,
+      partyName: getParty(pm.partyId)?.name || 'Party',
+      label: 'Udhaar Jama', mode: pm.mode, amount: num(pm.amount), note: pm.note
+    })),
+    ...db.expenses.filter(e => e.partyId && e.payMode !== 'Udhaar').map(e => ({
+      kind: 'cashExp', id: e.id, date: e.date, partyId: e.partyId,
+      partyName: getParty(e.partyId)?.name || 'Dukan',
+      label: e.subItem || e.category, mode: e.payMode, amount: num(e.amount), note: e.note
+    }))
+  ].sort((a,b) => b.date.localeCompare(a.date));
+
+  return `
+    <div class="bg-white rounded-2xl p-3.5 border border-gray-200 flex items-center justify-between">
+      <div>
+        <div class="text-xs text-gray-500 font-semibold">Kul Udhaar Baki</div>
+        <div class="text-xl font-black ${totalBaki>0?'text-rose-700':'text-emerald-700'}">${fmtINR(totalBaki)}</div>
+      </div>
+      <button onclick="openPartyModal()" class="px-3.5 py-2 rounded-xl bg-emerald-800 text-white text-xs font-bold">+ Dukan / Malik</button>
+    </div>
+
+    <div class="bg-white rounded-2xl p-3.5 border border-gray-200 space-y-2">
+      <div class="flex items-center justify-between">
+        <h3 class="text-xs font-extrabold text-gray-900">✅ Sabhi Chukta / Jama & Cash-UPI History</h3>
+        <span class="text-[11px] font-bold text-emerald-700">${chuktaHistory.length} Entries</span>
+      </div>
+      ${chuktaHistory.length ? `
+        <div class="space-y-1.5 max-h-52 overflow-y-auto">
+          ${chuktaHistory.slice(0,25).map(h => `
+            <div class="bg-gray-50 rounded-xl px-2.5 py-2 flex items-center justify-between text-xs">
+              <div class="min-w-0">
+                <div class="font-bold text-gray-900 truncate">${esc(h.partyName)} · <span class="text-emerald-800">${esc(h.label)}</span></div>
+                <div class="text-[10px] text-gray-500">${fmtDate(h.date)} · ${esc(h.mode)}${h.note?' · '+esc(h.note):''}</div>
+              </div>
+              <div class="text-right shrink-0 ml-2">
+                <div class="font-black text-emerald-700">${fmtINR(h.amount)}</div>
+                ${h.kind==='jama'
+                  ? `<button onclick="openJamaModal('${h.partyId}','${h.id}')" class="text-[10px] text-blue-600 font-bold mr-2">Edit</button><button onclick="deleteJama('${h.id}')" class="text-[10px] text-rose-600 font-bold">Del</button>`
+                  : `<button onclick="openKharchModal({editId:'${h.id}'})" class="text-[10px] text-blue-600 font-bold">Edit</button>`}
+              </div>
+            </div>`).join('')}
+        </div>` : `<p class="text-xs text-gray-400">Abhi koi Cash/UPI ya Udhaar Jama payment darj nahi hai.</p>`}
+    </div>
+
+    <div class="space-y-2.5">
+      ${db.parties.length ? db.parties.map(p => {
+        const st = getPartyStats(p.id);
+        const isExp = Boolean(ui.expandedParties[p.id]);
+        return `
+          <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+            <div onclick="togglePartyCard('${p.id}')" class="p-3.5 cursor-pointer">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h4 class="text-sm font-extrabold text-gray-900">${esc(p.name)}</h4>
+                  <div class="text-[11px] text-gray-500">${esc(p.type)} ${p.phone ? '· ' + esc(p.phone) : ''}</div>
+                </div>
+                <div class="text-right">
+                  ${st.baki > 0
+                    ? `<div class="text-sm font-black text-rose-700">Baki ${fmtINR(st.baki)}</div>`
+                    : `<div class="text-xs font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">Chukta · Diye ${fmtINR(st.kulDiye)}</div>`}
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5 mt-2 text-center text-[11px]">
+                <div class="bg-gray-50 rounded-lg py-1">Cash/UPI: <b>${fmtINR(st.cashUpiTotal)}</b></div>
+                <div class="bg-gray-50 rounded-lg py-1">Udhaar: <b>${fmtINR(st.udhaarTotal)}</b></div>
+                <div class="bg-gray-50 rounded-lg py-1">Jama: <b class="text-emerald-700">${fmtINR(st.jamaTotal)}</b></div>
+              </div>
+            </div>
+
+            ${isExp ? `
+              <div class="border-t border-gray-100 bg-gray-50/70 p-3.5 space-y-2.5">
+                <div class="grid grid-cols-2 gap-2">
+                  <button onclick="openJamaModal('${p.id}')" class="py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold">+ Udhaar Jama</button>
+                  <button onclick="sharePartyWhatsApp('${p.id}')" class="py-2 rounded-xl bg-green-600 text-white text-xs font-bold">📲 WhatsApp Hisab</button>
+                </div>
+
+                ${st.udhaarList.length ? `<div class="text-[11px] font-bold text-gray-500">Udhaar Bill (${st.udhaarList.length})</div>` + st.udhaarList.map(e => `
+                  <div class="bg-white rounded-lg px-2.5 py-1.5 text-xs flex justify-between">
+                    <span>${fmtDate(e.date)} · ${esc(e.subItem||e.category)}</span>
+                    <b class="text-rose-700">${fmtINR(e.amount)}</b>
+                  </div>`).join('') : ''}
+
+                ${st.cashUpiList.length ? `<div class="text-[11px] font-bold text-gray-500">Cash / UPI Kharid (${st.cashUpiList.length})</div>` + st.cashUpiList.map(e => `
+                  <div class="bg-white rounded-lg px-2.5 py-1.5 text-xs flex justify-between">
+                    <span>${fmtDate(e.date)} · ${esc(e.subItem||e.category)} (${e.payMode})</span>
+                    <b class="text-emerald-700">${fmtINR(e.amount)}</b>
+                  </div>`).join('') : ''}
+
+                ${st.jamaList.length ? `<div class="text-[11px] font-bold text-gray-500">Jama Entries (${st.jamaList.length})</div>` + st.jamaList.map(pm => `
+                  <div class="bg-white rounded-lg px-2.5 py-1.5 text-xs flex justify-between items-center">
+                    <span>${fmtDate(pm.date)} · ${esc(pm.mode)}</span>
+                    <div><b class="text-emerald-700 mr-2">${fmtINR(pm.amount)}</b><button onclick="deleteJama('${pm.id}')" class="text-rose-600 text-[10px] font-bold">Del</button></div>
+                  </div>`).join('') : ''}
+
+                <div class="flex justify-between pt-1 border-t border-gray-200 text-[11px] font-bold">
+                  <button onclick="openPartyModal('${p.id}')" class="text-blue-600">✏️ Edit Party</button>
+                  <button onclick="deleteParty('${p.id}')" class="text-rose-600">🗑️ Delete Party</button>
+                </div>
+              </div>` : ''}
+          </div>`;
+      }).join('') : `<div class="bg-white rounded-2xl p-6 text-center text-xs text-gray-500 border border-dashed border-gray-300">Abhi koi Dukan ya Malik nahi joda gaya.</div>`}
+    </div>
+  `;
+}
+
+/* =========================================================
+   INTERACTIVE ACTIONS & MODALS
+   ========================================================= */
+function toggleKhetCard(id) { ui.expandedKhets[id] = !ui.expandedKhets[id]; renderAll(); }
+function toggleAllKhets() {
+  const all = db.khets.every(k => ui.expandedKhets[k.id]);
+  db.khets.forEach(k => ui.expandedKhets[k.id] = !all);
+  renderAll();
+}
+function toggleStockCard(id) { ui.expandedStocks[id] = !ui.expandedStocks[id]; renderAll(); }
+function toggleAllStocks() {
+  const list = db.stocks.filter(s => s.source === ui.stockSubTab);
+  const all = list.every(s => ui.expandedStocks[s.id]);
+  list.forEach(s => ui.expandedStocks[s.id] = !all);
+  renderAll();
+}
+function togglePartyCard(id) { ui.expandedParties[id] = !ui.expandedParties[id]; renderAll(); }
+
+function openQuickMenu() {
+  openModal(`
+    <h3 class="text-base font-extrabold text-gray-900 mb-3">Nayi Entry Jodein</h3>
+    <div class="grid grid-cols-2 gap-2.5 text-xs font-bold">
+      <button onclick="openKharchModal()" class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-left"><div class="text-xl mb-1">💸</div>Naya Kharch<div class="text-[10px] font-normal text-gray-600">Single ya Multi-Khet Split</div></button>
+      <button onclick="openStockModal()" class="p-3.5 rounded-2xl bg-sky-50 border border-sky-200 text-sky-900 text-left"><div class="text-xl mb-1">📦</div>Purana Stock<div class="text-[10px] font-normal text-gray-600">Ghar / Godown / Cold</div></button>
+      <button onclick="openIncomeModal()" class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-left"><div class="text-xl mb-1">💰</div>Anya Aamdani<div class="text-[10px] font-normal text-gray-600">Bhusa / Chara / Bima</div></button>
+      <button onclick="openReminderModal()" class="p-3.5 rounded-2xl bg-purple-50 border border-purple-200 text-purple-900 text-left"><div class="text-xl mb-1">🔔</div>Reminder<div class="text-[10px] font-normal text-gray-600">Spray / Paani / Kiraya</div></button>
+      <button onclick="openCalcModal()" class="p-3.5 rounded-2xl bg-gray-50 border border-gray-200 text-gray-900 text-left"><div class="text-xl mb-1">🧮</div>Khaad & Spray Calc<div class="text-[10px] font-normal text-gray-600">Balti / Tanki → Row</div></button>
+      <button onclick="openKhetModal()" class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-left"><div class="text-xl mb-1">🌱</div>Naya Khet<div class="text-[10px] font-normal text-gray-600">Khet & Fasal Buwai</div></button>
+    </div>
+  `);
+}
+
+/* ---------- KHET & CROP MODALS ---------- */
+function openKhetModal(editId = '') {
+  const k = editId ? getKhet(editId) : null;
+  openModal(`
+    <h3 class="text-base font-extrabold mb-3">${k ? 'Khet Edit Karein' : 'Naya Khet Jodein'}</h3>
+    <div class="space-y-3 text-xs">
+      <div><label class="font-bold text-gray-600">Khet ka Naam *</label><input id="f_kName" value="${esc(k?.name||'')}" placeholder="e.g. Nadi wala 4 Bigha" class="w-full mt-1 p-2.5 rounded-xl border border-gray-300" /></div>
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="font-bold text-gray-600">Area (Bigha) *</label><input id="f_kBigha" type="number" step="0.1" value="${k?.bigha||''}" placeholder="4" class="w-full mt-1 p-2.5 rounded-xl border border-gray-300" /></div>
+        <div><label class="font-bold text-gray-600">Banawat</label><input id="f_kBanawat" value="${esc(k?.banawat||'Flat / Watta')}" placeholder="Watta / Naali / Row" class="w-full mt-1 p-2.5 rounded-xl border border-gray-300" /></div>
+      </div>
+      <div><label class="font-bold text-gray-600">Mitti / Sinchai</label><input id="f_kSoil" value="${esc(k?.soil||'Kaali Mitti · Narmada Flat')}" class="w-full mt-1 p-2.5 rounded-xl border border-gray-300" /></div>
+      ${!k ? `
+        <div class="border-t pt-2.5 space-y-2">
+          <div class="font-extrabold text-emerald-800">Chalti Fasal (Optional)</div>
+          <div class="grid grid-cols-2 gap-2">
+            <input id="f_cName" placeholder="Fasal (e.g. Desi Chana)" class="p-2.5 rounded-xl border border-gray-300" />
+            <input id="f_cDate" type="date" value="${todayStr()}" class="p-2.5 rounded-xl border border-gray-300" />
+          </div>
+        </div>` : ''}
+      <button onclick="saveKhet('${editId}')" class="w-full py-3 rounded-xl bg-emerald-800 text-white font-extrabold">Save Khet</button>
+    </div>
+  `);
+}
+
+function saveKhet(editId) {
+  const name = document.getElementById('f_kName').value.trim();
+  const bigha = num(document.getElementById('f_kBigha').value);
+  const banawat = document.getElementById('f_kBanawat').value.trim();
+  const soil = document.getElementById('f_kSoil').value.trim();
+  if (!name) return showToast('Khet ka naam likhein');
+
+  if (editId) {
+    const k = getKhet(editId);
+    if (k) { k.name = name; k.bigha = bigha; k.banawat = banawat; k.soil = soil; }
+  } else {
+    const cName = document.getElementById('f_cName')?.value.trim();
+    const cDate = document.getElementById('f_cDate')?.value || todayStr();
+    db.khets.push({
+      id: uid('kh'), name, bigha, banawat, soil,
+      activeCrop: cName ? { id: uid('cr'), name: cName, sowDate: cDate, season: 'Rabi', doneStages: [] } : null,
+      pastCrops: []
+    });
+  }
+  saveDB(); closeModal(); renderAll(); showToast('Khet save ho gaya');
+}
+
+function deleteKhet(id) {
+  if (!confirm('Is khet ko delete karna hai?')) return;
+  db.khets = db.khets.filter(k => k.id !== id);
+  saveDB(); renderAll(); showToast('Khet delete ho gaya');
+}
+
+function openNewCropModal(khetId, isEdit = false) {
+  const k = getKhet(khetId);
+  if (!k) return;
+  const ac = isEdit ? k.activeCrop : null;
+  openModal(`
+    <h3 class="text-base font-extrabold mb-3">${isEdit ? 'Fasal Buwai Edit' : 'Nayi Fasal Buwai'} — ${esc(k.name)}</h3>
+    <div class="space-y-3 text-xs">
+      <div><label class="font-bold text-gray-600">Fasal ka Naam *</label><input id="f_ncName" value="${esc(ac?.name||'')}" placeholder="e.g. Desi Chana / Gehu / Soyabean" class="w-full mt-1 p-2.5 rounded-xl border border-gray-300" /></div>
+      <div><label class="font-bold text-gray-600">Buwai Tarikh *</label><input id="f_ncDate" type="date" value="${ac?.sowDate||todayStr()}" class="w-full mt-1 p-2.5 rounded-xl border border-gray-300" /></div>
+      <button onclick="saveNewCrop('${khetId}', ${isEdit})" class="w-full py-3 rounded-xl bg-emerald-800 text-white font-extrabold">Save Fasal</button>
+    </div>
+  `);
+}
+
+function saveNewCrop(khetId, isEdit) {
+  const k = getKhet(khetId);
+  const name = document.getElementById('f_ncName').value.trim();
+  const sowDate = document.getElementById('f_ncDate').value || todayStr();
+  if (!k || !name) return showToast('Fasal ka naam likhein');
+  if (isEdit && k.activeCrop) { k.activeCrop.name = name; k.activeCrop.sowDate = sowDate; }
+  else k.activeCrop = { id: uid('cr'), name, sowDate, season: 'Rabi', doneStages: [] };
+  saveDB(); closeModal(); renderAll(); showToast('Fasal save ho gayi');
+}
+
+function openHarvestModal(khetId) {
+  const k = getKhet(khetId);
+  if (!k || !k.activeCrop) return;
+  const cost = getActiveCropCost(k);
+  openModal(`
+    <h3 class="text-base font-extrabold mb-1">🌾 Fasal Katai → Stock</h3>
+    <p class="text-xs text-gray-500 mb-3">${esc(k.name)} · ${esc(k.activeCrop.name)} (Kul Lagat: ${fmtINR(cost)})</p>
+    <div class="space-y-2.5 text-xs">
+      <div>
+        <label class="font-bold text-gray-600">Kahan Rakhna Hai?</label>
+        <select id="h_type" onchange="toggleRentFields('h')" class="w-full mt-1 p-2.5 rounded-xl border border-gray-300">
+          <option value="ghar">Apna Ghar</option>
+          <option value="godown">Kiraye Godown (Flat ₹/Mahina)</option>
+          <option value="cold">Cold Storage (Current Date Live Rent)</option>
+          <option value="warehouse">Warehouse</option>
+        </select>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="font-bold text-gray-600">Bori (Qty)</label><input id="h_qty" type="number" step="0.5" placeholder="50" class="w-full mt-1 p-2.5 rounded-xl border border-gray-300" /></div>
+        <div><label class="font-bold text-gray-600">Quintal</label><input id="h_qtl" type="number" step="0.1" placeholder="25" class="w-full mt-1 p-2.5 rounded-xl border border-gray-300" /></div>
+      </div>
+      <label class="flex items-center gap-2 font-semibold text-gray-700"><input id="h_open" type="checkbox" class="accent-emerald-700" /> Khula maal / wajan andaza (Ghar ke liye)</label>
+      <div id="h_rentBox" class="hidden space-y-2 bg-gray-50 p-2.5 rounded-xl border">
+        <input id="h_stName" placeholder="Godown / Cold Storage ka Naam" class="w-full p-2 rounded-lg border border-gray-300" />
+        <div class="grid grid-cols-2 gap-2">
+          <input id="h_rate" type="number" placeholder="Kiraya Rate (₹)" class="p-2 rounded-lg border border-gray-300" />
+          <select id="h_unit" class="p-2 rounded-lg border border-gray-300">
+            <option value="bori">₹ / Bori / Mah</option>
+            <option value="qtl">₹ / Qtl / Mah</option>
+            <option value="month">Flat ₹ / Mahina</option>
+          </select>
+        </div>
+      </div>
+      <div><label class="font-bold text-gray-600">Katai / In-Date</label><input id="h_date" type="date" value="${todayStr()}" class="w-full mt-1 p-2.5 rounded-xl border border-gray-300" /></div>
+      <button onclick="saveHarvest('${khetId}')" class="w-full py-3 rounded-xl bg-amber-500 text-white font-extrabold">Stock Mein Shift Karein</button>
+    </div>
+  `);
+}
+
+function toggleRentFields(prefix) {
+  const t = document.getElementById(prefix + '_type')?.value;
+  const box = document.getElementById(prefix + '_rentBox');
+  const unit = document.getElementById(prefix + '_unit');
+  if (box) box.classList.toggle('hidden', t === 'ghar');
+  if (unit && t === 'godown') unit.value = 'month';
+}
+
+function saveHarvest(khetId) {
+  const k = getKhet(khetId);
+  if (!k || !k.activeCrop) return;
+  const storageType = document.getElementById('h_type').value;
+  const cost = getActiveCropCost(k);
+  db.stocks.unshift({
+    id: uid('st'), source: 'khet', khetId: k.id, cropId: k.activeCrop.id, cropName: k.activeCrop.name,
+    storageType, storageName: document.getElementById('h_stName')?.value.trim() || '',
+    lotNo: '', inDate: document.getElementById('h_date').value || todayStr(),
+    qty: num(document.getElementById('h_qty').value), qtl: num(document.getElementById('h_qtl').value),
+    openQty: document.getElementById('h_open').checked,
+    rentRate: storageType === 'ghar' ? 0 : num(document.getElementById('h_rate')?.value),
+    rentUnit: storageType === 'godown' ? 'month' : (document.getElementById('h_unit')?.value || 'bori'),
+    costBasis: cost, note: `${k.name} se katai`
+  });
+  k.pastCrops.push({ ...k.activeCrop, harvestDate: todayStr(), totalCost: cost });
+  k.activeCrop = null;
+  saveDB(); closeModal(); switchTab('stock'); showToast('Fasal Stock mein jud gayi!');
+}
+
+/* ---------- KHARCH + MULTI-KHET SPLIT ---------- */
+function openKharchModal(opts = {}) {
+  const edit = opts.editId ? db.expenses.find(e => e.id === opts.editId) : null;
+  ui.kharchMode = 'single';
+  ui.splitType = 'bigha';
+  const defKhetId = edit?.khetId || opts.khetId || db.khets[0]?.id || '';
+  const defCat = edit?.category || db.categories[0]?.name || 'Khaad';
+
+  openModal(`
+    <h3 class="text-base font-extrabold mb-2.5">${edit ? 'Kharch Edit Karein' : '💸 Naya Kharch'}</h3>
+    ${!edit && db.khets.length > 1 ? `
+      <div class="flex bg-gray-100 rounded-xl p-1 mb-3 text-xs font-bold">
+        <button id="km-single" onclick="setKharchMode('single')" class="flex-1 py-1.5 rounded-lg bg-white text-emerald-800 shadow-xs">Single Khet</button>
+        <button id="km-split" onclick="setKharchMode('split')" class="flex-1 py-1.5 rounded-lg text-gray-600">Split (2+ Khet)</button>
+      </div>` : ''}
+
+    <div class="space-y-2.5 text-xs">
+      <div id="singleKhetWrap">
+        <label class="font-bold text-gray-600">Khet Chunein</label>
+        <select id="kx_khet" class="w-full mt-1 p-2.5 rounded-xl border border-gray-300">
+          ${db.khets.map(k => `<option value="${k.id}" ${k.id===defKhetId?'selected':''}>${esc(k.name)} ${k.activeCrop?'('+esc(k.activeCrop.name)+')':'(Khali)'} · ${k.bigha} Bg</option>`).join('')}
+        </select>
+      </div>
+
+      <div id="splitKhetWrap" class="hidden bg-indigo-50/70 border border-indigo-200 rounded-xl p-2.5 space-y-2">
+        <div class="flex gap-1 text-[11px] font-bold">
+          <button type="button" id="st-bigha" onclick="setSplitType('bigha')" class="flex-1 py-1 rounded-lg bg-indigo-700 text-white">Bigha Auto</button>
+          <button type="button" id="st-qty" onclick="setSplitType('qty')" class="flex-1 py-1 rounded-lg bg-white text-indigo-800">Matra Split</button>
+          <button type="button" id="st-amount" onclick="setSplitType('amount')" class="flex-1 py-1 rounded-lg bg-white text-indigo-800">Rashi (₹)</button>
+        </div>
+        <div id="splitRows" class="space-y-1.5">
+          ${db.khets.map(k => `
+            <div class="flex items-center justify-between gap-2 bg-white rounded-lg px-2 py-1.5 border">
+              <label class="flex items-center gap-1.5 flex-1 min-w-0">
+                <input type="checkbox" class="sp-chk accent-indigo-700" data-kid="${k.id}" data-bigha="${k.bigha||1}" checked onchange="recalcSplitUI()" />
+                <span class="truncate font-bold">${esc(k.name)} <span class="text-gray-400">(${k.bigha}Bg)</span></span>
+              </label>
+              <input type="number" step="0.1" class="sp-val w-20 p-1 rounded border text-right hidden" data-kid="${k.id}" oninput="recalcSplitUI()" placeholder="0" />
+              <span class="sp-preview text-[11px] font-extrabold text-indigo-800 w-16 text-right" data-kid="${k.id}">₹0</span>
+            </div>`).join('')}
+        </div>
+        <div id="splitSummary" class="text-[11px] font-bold text-indigo-900 text-right"></div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="font-bold text-gray-600">Category</label>
+          <select id="kx_cat" onchange="updateSubSuggestions()" class="w-full mt-1 p-2.5 rounded-xl border border-gray-300">
+            ${db.categories.map(c => `<option value="${esc(c.name)}" ${c.name===defCat?'selected':''}>${esc(c.name)}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="font-bold text-gray-600">Tarikh</label>
+          <input id="kx_date" type="date" value="${edit?.date||todayStr()}" class="w-full mt-1 p-2.5 rounded-xl border border-gray-300" />
+        </div>
+      </div>
+
+      <div>
+        <label class="font-bold text-gray-600">Item / Kaam ka Naam</label>
+        <input id="kx_sub" list="subDatalist" value="${esc(edit?.subItem||'')}" placeholder="e.g. DAP, Sulphur Spray, Paani" class="w-full mt-1 p-2.5 rounded-xl border border-gray-300" />
+        <datalist id="subDatalist"></datalist>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2">
+        <div><label class="font-bold text-gray-600">Kul Rashi (₹) *</label><input id="kx_amt" type="number" value="${edit?.amount||''}" oninput="recalcSplitUI()" placeholder="1350" class="w-full mt-1 p-2.5 rounded-xl border border-gray-300 font-bold" /></div>
+        <div><label class="font-bold text-gray-600">Matra</label><input id="kx_qty" type="number" step="0.1" value="${edit?.qty||''}" oninput="recalcSplitUI()" placeholder="2" class="w-full mt-1 p-2.5 rounded-xl border border-gray-300" /></div>
+        <div><label class="font-bold text-gray-600">Unit</label><input id="kx_unit" value="${esc(edit?.unit||'Bori')}" placeholder="Bori/Ltr" class="w-full mt-1 p-2.5 rounded-xl border border-gray-300" /></div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="font-bold text-gray-600">Payment Mode</label>
+          <select id="kx_mode" class="w-full mt-1 p-2.5 rounded-xl border border-gray-300">
+            ${['Cash','UPI','Udhaar'].map(m => `<option value="${m}" ${edit?.payMode===m?'selected':''}>${m}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="font-bold text-gray-600">Dukan / Party</label>
+          <select id="kx_party" class="w-full mt-1 p-2.5 rounded-xl border border-gray-300">
+            <option value="">-- Koi Nahi --</option>
+            ${db.parties.map(p => `<option value="${p.id}" ${edit?.partyId===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+
+      <input id="kx_note" value="${esc(edit?.note||'')}" placeholder="Note (Optional)" class="w-full p-2.5 rounded-xl border border-gray-300" />
+      <button onclick="saveKharch('${edit?.id||''}')" class="w-full py-3 rounded-xl bg-emerald-800 text-white font-extrabold">Save Kharch</button>
+    </div>
+  `);
+  updateSubSuggestions();
+}
+
+function updateSubSuggestions() {
+  const catName = document.getElementById('kx_cat')?.value;
+  const cat = db.categories.find(c => c.name === catName);
+  const dl = document.getElementById('subDatalist');
+  if (dl) dl.innerHTML = (cat?.subs || []).map(s => `<option value="${esc(s)}">`).join('');
+}
+
+function setKharchMode(m) {
+  ui.kharchMode = m;
+  document.getElementById('singleKhetWrap')?.classList.toggle('hidden', m === 'split');
+  document.getElementById('splitKhetWrap')?.classList.toggle('hidden', m !== 'split');
+  const b1 = document.getElementById('km-single'), b2 = document.getElementById('km-split');
+  if (b1 && b2) {
+    b1.className = 'flex-1 py-1.5 rounded-lg ' + (m==='single'?'bg-white text-emerald-800 shadow-xs':'text-gray-600');
+    b2.className = 'flex-1 py-1.5 rounded-lg ' + (m==='split'?'bg-white text-emerald-800 shadow-xs':'text-gray-600');
+  }
+  recalcSplitUI();
+}
+
+function setSplitType(t) {
+  ui.splitType = t;
+  ['bigha','qty','amount'].forEach(k => {
+    const b = document.getElementById('st-' + k);
+    if (b) b.className = 'flex-1 py-1 rounded-lg ' + (k===t?'bg-indigo-700 text-white':'bg-white text-indigo-800');
+  });
+  document.querySelectorAll('.sp-val').forEach(inp => inp.classList.toggle('hidden', t === 'bigha'));
+  recalcSplitUI();
+}
+
+function recalcSplitUI() {
+  if (ui.kharchMode !== 'split') return;
+  const totalAmt = num(document.getElementById('kx_amt')?.value);
+  const checks = [...document.querySelectorAll('.sp-chk')];
+  const selected = checks.filter(c => c.checked);
+  let sumWeight = 0;
+
+  selected.forEach(c => {
+    const kid = c.dataset.kid;
+    const valInp = document.querySelector(`.sp-val[data-kid="${kid}"]`);
+    sumWeight += ui.splitType === 'bigha' ? Math.max(0.1, num(c.dataset.bigha)) : num(valInp?.value);
+  });
+
+  let distributed = 0;
+  checks.forEach(c => {
+    const kid = c.dataset.kid;
+    const prev = document.querySelector(`.sp-preview[data-kid="${kid}"]`);
+    if (!c.checked) { if (prev) prev.textContent = '₹0'; return; }
+    let share = 0;
+    if (ui.splitType === 'amount') share = num(document.querySelector(`.sp-val[data-kid="${kid}"]`)?.value);
+    else if (sumWeight > 0) {
+      const w = ui.splitType === 'bigha' ? Math.max(0.1, num(c.dataset.bigha)) : num(document.querySelector(`.sp-val[data-kid="${kid}"]`)?.value);
+      share = Math.round((w / sumWeight) * totalAmt);
+    }
+    distributed += share;
+    if (prev) prev.textContent = fmtINR(share);
+  });
+  const sumEl = document.getElementById('splitSummary');
+  if (sumEl) sumEl.textContent = `Split Total: ${fmtINR(distributed)} / Bill: ${fmtINR(totalAmt)}`;
+}
+
+function saveKharch(editId) {
+  const amount = num(document.getElementById('kx_amt').value);
+  const category = document.getElementById('kx_cat').value;
+  const subItem = document.getElementById('kx_sub').value.trim();
+  const date = document.getElementById('kx_date').value || todayStr();
+  const qty = num(document.getElementById('kx_qty').value);
+  const unit = document.getElementById('kx_unit').value.trim();
+  const payMode = document.getElementById('kx_mode').value;
+  const partyId = document.getElementById('kx_party').value;
+  const note = document.getElementById('kx_note').value.trim();
+
+  if (amount <= 0) return showToast('Sahi Rashi (₹) darj karein');
+  if (payMode === 'Udhaar' && !partyId) return showToast('Udhaar ke liye Dukan / Party chunein');
+
+  if (!editId && ui.kharchMode === 'split') {
+    const selected = [...document.querySelectorAll('.sp-chk')].filter(c => c.checked);
+    if (selected.length < 2) return showToast('Split ke liye kam se kam 2 khet chunein');
+    const grpId = uid('sp');
+    let sumWeight = 0;
+    selected.forEach(c => {
+      const kid = c.dataset.kid;
+      sumWeight += ui.splitType === 'bigha' ? Math.max(0.1, num(c.dataset.bigha)) : num(document.querySelector(`.sp-val[data-kid="${kid}"]`)?.value);
+    });
+    if (sumWeight <= 0) return showToast('Split values darj karein');
+
+    selected.forEach(c => {
+      const kid = c.dataset.kid;
+      const k = getKhet(kid);
+      const val = num(document.querySelector(`.sp-val[data-kid="${kid}"]`)?.value);
+      const w = ui.splitType === 'bigha' ? Math.max(0.1, num(c.dataset.bigha)) : val;
+      const shareAmt = ui.splitType === 'amount' ? val : Math.round((w / sumWeight) * amount);
+      const shareQty = ui.splitType === 'qty' ? val : +(qty * (w / sumWeight)).toFixed(2);
+      db.expenses.unshift({
+        id: uid('ex'), date, khetId: kid, cropId: k?.activeCrop?.id || '', cropName: k?.activeCrop?.name || '',
+        category, subItem, qty: shareQty, unit, amount: shareAmt, payMode, partyId, note,
+        splitGroupId: grpId, splitCount: selected.length
+      });
+    });
+    saveDB(); closeModal(); renderAll(); showToast(`Bill ${selected.length} kheton mein split ho gaya!`);
+    return;
+  }
+
+  const khetId = document.getElementById('kx_khet')?.value || '';
+  const k = getKhet(khetId);
+  if (editId) {
+    const ex = db.expenses.find(e => e.id === editId);
+    if (ex) Object.assign(ex, { date, khetId, cropId: k?.activeCrop?.id || ex.cropId, cropName: k?.activeCrop?.name || ex.cropName, category, subItem, qty, unit, amount, payMode, partyId, note });
+  } else {
+    db.expenses.unshift({
+      id: uid('ex'), date, khetId, cropId: k?.activeCrop?.id || '', cropName: k?.activeCrop?.name || '',
+      category, subItem, qty, unit, amount, payMode, partyId, note, splitGroupId: '', splitCount: 0
+    });
+  }
+  saveDB(); closeModal(); renderAll(); showToast('Kharch save ho gaya');
+}
+
+function repeatKharch(id) {
+  const ex = db.expenses.find(e => e.id === id);
+  if (!ex) return;
+  db.expenses.unshift({ ...ex, id: uid('ex'), date: todayStr(), splitGroupId: '', splitCount: 0 });
+  saveDB(); renderAll(); showToast('Kharch aaj ki tarikh mein repeat ho gaya');
+}
+
+function deleteKharch(id) {
+  const ex = db.expenses.find(e => e.id === id);
+  if (!ex) return;
+  if (ex.splitGroupId) {
+    const allDel = confirm('Yeh Split Bill ka hissa hai.\nOK = Poora Split Bill delete karein\nCancel = Sirf yeh ek hissa delete karein');
+    if (allDel) db.expenses = db.expenses.filter(e => e.splitGroupId !== ex.splitGroupId);
+    else db.expenses = db.expenses.filter(e => e.id !== id);
+  } else {
+    if (!confirm('Is kharch ko delete karna hai?')) return;
+    db.expenses = db.expenses.filter(e => e.id !== id);
+  }
+  saveDB(); renderAll(); showToast('Kharch delete ho gaya');
+}
+
+/* ---------- CALCULATORS (BALTI -> ROW & TANKI/BIGHA -> ROW) ---------- */
+function openCalcModal() {
+  openModal(`
+    <h3 class="text-base font-extrabold mb-2.5">🧮 Khaad & Spray Calculator</h3>
+    <div class="flex bg-gray-100 rounded-xl p-1 mb-3 text-xs font-bold">
+      <button id="ct-fert" onclick="switchCalcTab('fert')" class="flex-1 py-1.5 rounded-lg bg-white text-emerald-800 shadow-xs">Mix Khaad (Balti→Row)</button>
+      <button id="ct-spray" onclick="switchCalcTab('spray')" class="flex-1 py-1.5 rounded-lg text-gray-600">Spray (Tanki→Row)</button>
+    </div>
+
+    <div id="calcFertBox" class="space-y-2.5 text-xs">
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="font-bold text-gray-600">Kul Khaad (Kg)</label><input id="cf_kg" type="number" value="100" oninput="updateFertCalc()" class="w-full mt-1 p-2 rounded-xl border" /></div>
+        <div><label class="font-bold text-gray-600">1 Balti mein (Kg)</label><input id="cf_balti" type="number" value="10" oninput="updateFertCalc()" class="w-full mt-1 p-2 rounded-xl border" /></div>
+        <div><label class="font-bold text-gray-600">Kul Rows / Naali</label><input id="cf_rows" type="number" value="40" oninput="updateFertCalc()" class="w-full mt-1 p-2 rounded-xl border" /></div>
+        <div><label class="font-bold text-gray-600">1 Baar mein Rows</label><input id="cf_pass" type="number" value="2" oninput="updateFertCalc()" class="w-full mt-1 p-2 rounded-xl border" /></div>
+      </div>
+      <div id="cf_out" class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-emerald-950 font-semibold space-y-1"></div>
+    </div>
+
+    <div id="calcSprayBox" class="hidden space-y-2.5 text-xs">
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="font-bold text-gray-600">Khet (Bigha)</label><input id="cs_bg" type="number" step="0.1" value="4" oninput="updateSprayCalc()" class="w-full mt-1 p-2 rounded-xl border" /></div>
+        <div><label class="font-bold text-gray-600">Tanki / Bigha</label><input id="cs_tbg" type="number" step="0.5" value="5" oninput="updateSprayCalc()" class="w-full mt-1 p-2 rounded-xl border" /></div>
+        <div><label class="font-bold text-gray-600">Kul Rows / Watta</label><input id="cs_rows" type="number" value="40" oninput="updateSprayCalc()" class="w-full mt-1 p-2 rounded-xl border" /></div>
+        <div><label class="font-bold text-gray-600">Dawai / Tanki (ml/g)</label><input id="cs_dose" type="number" value="30" oninput="updateSprayCalc()" class="w-full mt-1 p-2 rounded-xl border" /></div>
+      </div>
+      <div id="cs_out" class="bg-sky-50 border border-sky-200 rounded-xl p-3 text-sky-950 font-semibold space-y-1"></div>
+    </div>
+  `);
+  updateFertCalc();
+  updateSprayCalc();
+}
+
+function switchCalcTab(t) {
+  document.getElementById('calcFertBox')?.classList.toggle('hidden', t !== 'fert');
+  document.getElementById('calcSprayBox')?.classList.toggle('hidden', t !== 'spray');
+  document.getElementById('ct-fert').className = 'flex-1 py-1.5 rounded-lg ' + (t==='fert'?'bg-white text-emerald-800 shadow-xs':'text-gray-600');
+  document.getElementById('ct-spray').className = 'flex-1 py-1.5 rounded-lg ' + (t==='spray'?'bg-white text-emerald-800 shadow-xs':'text-gray-600');
+}
+
+function updateFertCalc() {
+  const kg = num(document.getElementById('cf_kg')?.value);
+  const balti = Math.max(0.1, num(document.getElementById('cf_balti')?.value));
+  const rows = Math.max(1, num(document.getElementById('cf_rows')?.value));
+  const pass = Math.max(1, num(document.getElementById('cf_pass')?.value));
+  const totalBalti = kg / balti;
+  const kgPerRow = kg / rows;
+  const rowsPerBalti = balti / kgPerRow;
+  const kgPerPass = kgPerRow * pass;
+  const out = document.getElementById('cf_out');
+  if (out) out.innerHTML = `
+    <div>🪣 Kul Balti: <b>${totalBalti.toFixed(1)} Balti</b></div>
+    <div>📏 1 Row mein Khaad: <b>${kgPerRow.toFixed(2)} Kg</b> (${pass} Row = <b>${kgPerPass.toFixed(2)} Kg</b>)</div>
+    <div>🎯 1 Balti chalani hai: <b>${rowsPerBalti.toFixed(1)} Rows</b> mein</div>`;
+}
+
+function updateSprayCalc() {
+  const bg = num(document.getElementById('cs_bg')?.value);
+  const tbg = num(document.getElementById('cs_tbg')?.value);
+  const rows = Math.max(1, num(document.getElementById('cs_rows')?.value));
+  const dose = num(document.getElementById('cs_dose')?.value);
+  const totalTanki = bg * tbg;
+  const rowsPerTanki = totalTanki > 0 ? rows / totalTanki : 0;
+  const totalDawai = totalTanki * dose;
+  const out = document.getElementById('cs_out');
+  if (out) out.innerHTML = `
+    <div>💦 Kul Tanki: <b>${totalTanki.toFixed(1)} Tanki</b></div>
+    <div>📏 1 Tanki chalani hai: <b>${rowsPerTanki.toFixed(1)} Rows</b> mein</div>
+    <div>🧪 Kul Dawai Lagegi: <b>${totalDawai >= 1000 ? (totalDawai/1000).toFixed(2) + ' Ltr/Kg' : Math.round(totalDawai) + ' ml/gm'}</b></div>`;
+}
+
+/* ---------- STOCK, SHIFT, SALE, RENT & BHAV CHECK ---------- */
+function openStockModal(editId = '') {
+  const s = editId ? getStock(editId) : null;
+  const st = s?.storageType || 'cold';
+  openModal(`
+    <h3 class="text-base font-extrabold mb-3">${s ? 'Stock Edit Karein' : '📦 Purana / Naya Stock'}</h3>
+    <div class="space-y-2.5 text-xs">
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="font-bold text-gray-600">Fasal *</label><input id="s_crop" value="${esc(s?.cropName||'')}" placeholder="e.g. Dollar Chana" class="w-full mt-1 p-2.5 rounded-xl border" /></div>
+        <div><label class="font-bold text-gray-600">In-Date</label><input id="s_date" type="date" value="${s?.inDate||todayStr()}" class="w-full mt-1 p-2.5 rounded-xl border" /></div>
+      </div>
+      <div>
+        <label class="font-bold text-gray-600">Storage Type</label>
+        <select id="s_type" onchange="toggleRentFields('s')" class="w-full mt-1 p-2.5 rounded-xl border">
+          <option value="ghar" ${st==='ghar'?'selected':''}>Apna Ghar</option>
+          <option value="godown" ${st==='godown'?'selected':''}>Kiraye Godown (Flat ₹/Mahina)</option>
+          <option value="cold" ${st==='cold'?'selected':''}>Cold Storage (Current Date Live Rent)</option>
+          <option value="warehouse" ${st==='warehouse'?'selected':''}>Warehouse</option>
+        </select>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="font-bold text-gray-600">Bori (Qty)</label><input id="s_qty" type="number" step="0.5" value="${s?.qty||''}" class="w-full mt-1 p-2.5 rounded-xl border" /></div>
+        <div><label class="font-bold text-gray-600">Quintal</label><input id="s_qtl" type="number" step="0.1" value="${s?.qtl||''}" class="w-full mt-1 p-2.5 rounded-xl border" /></div>
+      </div>
+      <label class="flex items-center gap-2 font-semibold"><input id="s_open" type="checkbox" ${s?.openQty?'checked':''} class="accent-emerald-700" /> Khula maal / wajan andaza</label>
+      <div id="s_rentBox" class="${st==='ghar'?'hidden':''} space-y-2 bg-gray-50 p-2.5 rounded-xl border">
+        <input id="s_stName" value="${esc(s?.storageName||'')}" placeholder="Cold / Godown / Warehouse ka Naam" class="w-full p-2 rounded-lg border" />
+        <div class="grid grid-cols-2 gap-2">
+          <input id="s_rate" type="number" value="${s?.rentRate||''}" placeholder="Kiraya Rate (₹)" class="p-2 rounded-lg border" />
+          <select id="s_unit" class="p-2 rounded-lg border">
+            <option value="bori" ${s?.rentUnit==='bori'?'selected':''}>₹ / Bori / Mah</option>
+            <option value="qtl" ${s?.rentUnit==='qtl'?'selected':''}>₹ / Qtl / Mah</option>
+            <option value="month" ${s?.rentUnit==='month'?'selected':''}>Flat ₹ / Mahina</option>
+          </select>
+        </div>
+      </div>
+      <div><label class="font-bold text-gray-600">Kul Lagat (Optional ₹)</label><input id="s_cost" type="number" value="${s?.costBasis||''}" placeholder="0" class="w-full mt-1 p-2.5 rounded-xl border" /></div>
+      <button onclick="saveStock('${editId}')" class="w-full py-3 rounded-xl bg-emerald-800 text-white font-extrabold">Save Stock</button>
+    </div>
+  `);
+}
+
+function saveStock(editId) {
+  const cropName = document.getElementById('s_crop').value.trim();
+  const storageType = document.getElementById('s_type').value;
+  if (!cropName) return showToast('Fasal ka naam likhein');
+  const obj = {
+    cropName, storageType,
+    storageName: document.getElementById('s_stName')?.value.trim() || '',
+    inDate: document.getElementById('s_date').value || todayStr(),
+    qty: num(document.getElementById('s_qty').value),
+    qtl: num(document.getElementById('s_qtl').value),
+    openQty: document.getElementById('s_open').checked,
+    rentRate: storageType === 'ghar' ? 0 : num(document.getElementById('s_rate')?.value),
+    rentUnit: storageType === 'godown' ? 'month' : (document.getElementById('s_unit')?.value || 'bori'),
+    costBasis: num(document.getElementById('s_cost').value)
+  };
+  if (editId) { const s = getStock(editId); if (s) Object.assign(s, obj); }
+  else { db.stocks.unshift({ id: uid('st'), source: 'purana', khetId: '', cropId: '', lotNo: '', note: '', ...obj }); ui.stockSubTab = 'purana'; }
+  saveDB(); closeModal(); renderAll(); showToast('Stock save ho gaya');
+}
+
+function deleteStock(id) {
+  if (!confirm('Is stock entry ko delete karna hai?')) return;
+  db.stocks = db.stocks.filter(s => s.id !== id);
+  saveDB(); renderAll(); showToast('Stock delete ho gaya');
+}
+
+function openShiftModal(stockId) {
+  const s = getStock(stockId);
+  if (!s) return;
+  openModal(`
+    <h3 class="text-base font-extrabold mb-3">🚚 Storage Shift — ${esc(s.cropName)}</h3>
+    <div class="space-y-2.5 text-xs">
+      <select id="sh_type" onchange="toggleRentFields('sh')" class="w-full p-2.5 rounded-xl border">
+        <option value="cold">Cold Storage (Current Date Live)</option>
+        <option value="godown">Kiraye Godown (Flat ₹/Mah)</option>
+        <option value="warehouse">Warehouse</option>
+      </select>
+      <div id="sh_rentBox" class="space-y-2">
+        <input id="sh_name" placeholder="Cold / Godown ka Naam" class="w-full p-2.5 rounded-xl border" />
+        <div class="grid grid-cols-2 gap-2">
+          <input id="sh_rate" type="number" placeholder="Kiraya Rate (₹)" class="p-2.5 rounded-xl border" />
+          <select id="sh_unit" class="p-2.5 rounded-xl border"><option value="bori">₹/Bori/Mah</option><option value="qtl">₹/Qtl/Mah</option><option value="month">Flat ₹/Mah</option></select>
+        </div>
+      </div>
+      <input id="sh_date" type="date" value="${todayStr()}" class="w-full p-2.5 rounded-xl border" />
+      <button onclick="saveShift('${stockId}')" class="w-full py-3 rounded-xl bg-indigo-700 text-white font-extrabold">Shift Confirm Karein</button>
+    </div>
+  `);
+}
+
+function saveShift(stockId) {
+  const s = getStock(stockId);
+  if (!s) return;
+  s.storageType = document.getElementById('sh_type').value;
+  s.storageName = document.getElementById('sh_name').value.trim();
+  s.rentRate = num(document.getElementById('sh_rate').value);
+  s.rentUnit = s.storageType === 'godown' ? 'month' : document.getElementById('sh_unit').value;
+  s.inDate = document.getElementById('sh_date').value || todayStr();
+  saveDB(); closeModal(); renderAll(); showToast('Storage shift ho gaya!');
+}
+
+function openSaleModal(stockId) {
+  const s = getStock(stockId);
+  if (!s) return;
+  const m = calcStockMetrics(s);
+  openModal(`
+    <h3 class="text-base font-extrabold mb-1">🏷️ Mandi Bikri — ${esc(s.cropName)}</h3>
+    <p class="text-xs text-gray-500 mb-3">Bacha Maal: ${m.remQtl} Qtl (${m.remQty} Bori) · ${locFromLabel(s.storageType)}</p>
+    <div class="space-y-2.5 text-xs">
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="font-bold text-gray-600">Tarikh</label><input id="sl_date" type="date" value="${todayStr()}" class="w-full mt-1 p-2.5 rounded-xl border" /></div>
+        <div><label class="font-bold text-gray-600">Maal Kahan Se Bika?</label>
+          <select id="sl_loc" class="w-full mt-1 p-2.5 rounded-xl border">
+            ${['ghar','godown','cold','warehouse'].map(t => `<option value="${t}" ${t===s.storageType?'selected':''}>${locFromLabel(t)}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="font-bold text-gray-600">Bori (Qty)</label><input id="sl_qty" type="number" step="0.5" value="${m.remQty||''}" class="w-full mt-1 p-2.5 rounded-xl border" /></div>
+        <div><label class="font-bold text-gray-600">Quintal *</label><input id="sl_qtl" type="number" step="0.1" value="${m.remQtl||''}" oninput="calcSaleNet()" class="w-full mt-1 p-2.5 rounded-xl border" /></div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="font-bold text-gray-600">Bhav (₹ / Qtl) *</label><input id="sl_rate" type="number" oninput="calcSaleNet()" placeholder="5800" class="w-full mt-1 p-2.5 rounded-xl border" /></div>
+        <div><label class="font-bold text-gray-600">Mandi Kharch (₹)</label><input id="sl_exp" type="number" oninput="calcSaleNet()" placeholder="0" class="w-full mt-1 p-2.5 rounded-xl border" /></div>
+      </div>
+      <div id="sl_prev" class="bg-emerald-50 rounded-xl p-2.5 text-emerald-900 font-bold text-center">Net Milenge: ₹0</div>
+      <button onclick="saveSale('${stockId}')" class="w-full py-3 rounded-xl bg-emerald-700 text-white font-extrabold">Bikri Save Karein</button>
+    </div>
+  `);
+}
+
+function calcSaleNet() {
+  const gross = num(document.getElementById('sl_qtl')?.value) * num(document.getElementById('sl_rate')?.value);
+  const net = Math.max(0, gross - num(document.getElementById('sl_exp')?.value));
+  const el = document.getElementById('sl_prev');
+  if (el) el.textContent = `Kul: ${fmtINR(gross)} · Net Milenge: ${fmtINR(net)}`;
+}
+
+function saveSale(stockId) {
+  const s = getStock(stockId);
+  if (!s) return;
+  const qtl = num(document.getElementById('sl_qtl').value);
+  const ratePerQtl = num(document.getElementById('sl_rate').value);
+  if (qtl <= 0 || ratePerQtl <= 0) return showToast('Quintal aur Bhav darj karein');
+  const amount = Math.round(qtl * ratePerQtl);
+  const expenses = num(document.getElementById('sl_exp').value);
+  db.sales.unshift({
+    id: uid('sl'), date: document.getElementById('sl_date').value || todayStr(),
+    stockId, cropName: s.cropName, locationType: document.getElementById('sl_loc').value,
+    qty: num(document.getElementById('sl_qty').value), qtl, ratePerQtl, amount, expenses,
+    netAmount: Math.max(0, amount - expenses), buyer: '', note: ''
+  });
+  saveDB(); closeModal(); renderAll(); showToast('Mandi Bikri save ho gayi!');
+}
+
+function deleteSale(id) {
+  if (!confirm('Is bikri entry ko delete karna hai?')) return;
+  db.sales = db.sales.filter(s => s.id !== id);
+  saveDB(); renderAll(); showToast('Bikri delete ho gayi');
+}
+
+function openRentModal(stockId) {
+  const s = getStock(stockId);
+  if (!s) return;
+  const m = calcStockMetrics(s);
+  openModal(`
+    <h3 class="text-base font-extrabold mb-1">🏢 Kiraya Jama — ${esc(s.cropName)}</h3>
+    <p class="text-xs text-gray-500 mb-3">Aaj Tak (${m.totalDays} din): ${fmtINR(m.accruedRent)} · Baki: <b class="text-rose-700">${fmtINR(m.pendingRent)}</b></p>
+    <div class="space-y-2.5 text-xs">
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="font-bold text-gray-600">Rashi (₹)</label><input id="rn_amt" type="number" value="${m.pendingRent||''}" class="w-full mt-1 p-2.5 rounded-xl border font-bold" /></div>
+        <div><label class="font-bold text-gray-600">Tarikh</label><input id="rn_date" type="date" value="${todayStr()}" class="w-full mt-1 p-2.5 rounded-xl border" /></div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <select id="rn_mode" class="p-2.5 rounded-xl border"><option>Cash</option><option>UPI</option><option>Udhaar</option></select>
+        <select id="rn_party" class="p-2.5 rounded-xl border"><option value="">-- Malik (Optional) --</option>${db.parties.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select>
+      </div>
+      <button onclick="saveRent('${stockId}')" class="w-full py-3 rounded-xl bg-sky-700 text-white font-extrabold">Kiraya Save Karein</button>
+    </div>
+  `);
+}
+
+function saveRent(stockId) {
+  const amount = num(document.getElementById('rn_amt').value);
+  if (amount <= 0) return showToast('Kiraya rashi darj karein');
+  db.rents.unshift({
+    id: uid('rn'), stockId, date: document.getElementById('rn_date').value || todayStr(),
+    amount, mode: document.getElementById('rn_mode').value, partyId: document.getElementById('rn_party').value, note: ''
+  });
+  saveDB(); closeModal(); renderAll(); showToast('Kiraya jama ho gaya');
+}
+function deleteRent(id) { if (!confirm('Kiraya entry delete karein?')) return; db.rents = db.rents.filter(r => r.id !== id); saveDB(); renderAll(); }
+
+function openBhavModal(stockId) {
+  const s = getStock(stockId);
+  if (!s) return;
+  const m = calcStockMetrics(s);
+  openModal(`
+    <h3 class="text-base font-extrabold mb-1">📈 Live Bhav Check — ${esc(s.cropName)}</h3>
+    <p class="text-xs text-gray-500 mb-3">Bacha Stock: <b>${m.remQtl} Qtl</b> · Kiraya Baki: <b>${fmtINR(m.pendingRent)}</b></p>
+    <div class="space-y-3 text-xs">
+      <input id="bv_rate" type="number" placeholder="Aaj ka Mandi Bhav (₹ / Quintal)" oninput="updateBhavPreview('${stockId}')" class="w-full p-3 rounded-xl border border-amber-400 text-sm font-bold" />
+      <div id="bv_out" class="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-1 text-gray-800">Bhav daalein aur turant net value dekhein.</div>
+    </div>
+  `);
+}
+
+function updateBhavPreview(stockId) {
+  const s = getStock(stockId);
+  const m = calcStockMetrics(s);
+  const rate = num(document.getElementById('bv_rate')?.value);
+  const val = Math.round(m.remQtl * rate);
+  const afterRent = val - m.pendingRent;
+  const totalEstProfit = (m.totalSaleNet + val) - num(s.costBasis) - m.accruedRent;
+  document.getElementById('bv_out').innerHTML = `
+    <div>💰 Bache Maal ki Value: <b>${fmtINR(val)}</b></div>
+    <div>🏢 Kiraya Baki Kaat Kar Haath Mein: <b class="text-emerald-800">${fmtINR(afterRent)}</b></div>
+    <div>📊 Kul Anumanit Net Munafa: <b class="${totalEstProfit>=0?'text-emerald-700':'text-rose-700'}">${fmtINR(totalEstProfit)}</b></div>`;
+}
+
+/* ---------- PARTIES, JAMA, INCOME & REMINDERS ---------- */
+function openPartyModal(editId = '') {
+  const p = editId ? getParty(editId) : null;
+  openModal(`
+    <h3 class="text-base font-extrabold mb-3">${p ? 'Party Edit' : '+ Nayi Dukan / Malik'}</h3>
+    <div class="space-y-2.5 text-xs">
+      <input id="p_name" value="${esc(p?.name||'')}" placeholder="Dukan / Malik ka Naam *" class="w-full p-2.5 rounded-xl border" />
+      <input id="p_phone" type="tel" value="${esc(p?.phone||'')}" placeholder="WhatsApp / Mobile No." class="w-full p-2.5 rounded-xl border" />
+      <select id="p_type" class="w-full p-2.5 rounded-xl border">
+        ${['Krishi Dukan','Tractor / Harvester','Godown / Cold Malik','Majdur / Mistri','Anya'].map(t => `<option ${p?.type===t?'selected':''}>${t}</option>`).join('')}
+      </select>
+      <button onclick="saveParty('${editId}')" class="w-full py-3 rounded-xl bg-emerald-800 text-white font-extrabold">Save Party</button>
+    </div>
+  `);
+}
+
+function saveParty(editId) {
+  const name = document.getElementById('p_name').value.trim();
+  if (!name) return showToast('Naam likhein');
+  const phone = document.getElementById('p_phone').value.trim();
+  const type = document.getElementById('p_type').value;
+  if (editId) { const p = getParty(editId); if (p) Object.assign(p, { name, phone, type }); }
+  else db.parties.push({ id: uid('pt'), name, phone, type, note: '' });
+  saveDB(); closeModal(); renderAll(); showToast('Party save ho gayi');
+}
+function deleteParty(id) { if (!confirm('Is Party ko delete karna hai?')) return; db.parties = db.parties.filter(p => p.id !== id); saveDB(); renderAll(); }
+
+function openJamaModal(partyId, editId = '') {
+  const p = getParty(partyId);
+  const pm = editId ? db.payments.find(x => x.id === editId) : null;
+  const st = getPartyStats(partyId);
+  openModal(`
+    <h3 class="text-base font-extrabold mb-1">${pm ? 'Jama Edit' : 'Udhaar Jama'} — ${esc(p?.name||'')}</h3>
+    <p class="text-xs text-gray-500 mb-3">Abhi Baki: <b class="text-rose-700">${fmtINR(st.baki)}</b></p>
+    <div class="space-y-2.5 text-xs">
+      <input id="jm_amt" type="number" value="${pm?.amount||st.baki||''}" placeholder="Rashi (₹) *" class="w-full p-2.5 rounded-xl border font-bold" />
+      <div class="grid grid-cols-2 gap-2">
+        <input id="jm_date" type="date" value="${pm?.date||todayStr()}" class="p-2.5 rounded-xl border" />
+        <select id="jm_mode" class="p-2.5 rounded-xl border">${['Cash','UPI','Bank'].map(m=>`<option ${pm?.mode===m?'selected':''}>${m}</option>`).join('')}</select>
+      </div>
+      <input id="jm_note" value="${esc(pm?.note||'')}" placeholder="Note (Optional)" class="w-full p-2.5 rounded-xl border" />
+      <button onclick="saveJama('${partyId}','${editId}')" class="w-full py-3 rounded-xl bg-emerald-700 text-white font-extrabold">Save Jama</button>
+    </div>
+  `);
+}
+
+function saveJama(partyId, editId) {
+  const amount = num(document.getElementById('jm_amt').value);
+  if (amount <= 0) return showToast('Rashi darj karein');
+  const obj = { partyId, amount, date: document.getElementById('jm_date').value || todayStr(), mode: document.getElementById('jm_mode').value, note: document.getElementById('jm_note').value.trim() };
+  if (editId) { const pm = db.payments.find(x => x.id === editId); if (pm) Object.assign(pm, obj); }
+  else db.payments.unshift({ id: uid('pm'), ...obj });
+  saveDB(); closeModal(); renderAll(); showToast('Jama entry save ho gayi');
+}
+function deleteJama(id) { if (!confirm('Is Jama entry ko delete karein?')) return; db.payments = db.payments.filter(p => p.id !== id); saveDB(); renderAll(); }
+
+function sharePartyWhatsApp(partyId) {
+  const p = getParty(partyId);
+  if (!p) return;
+  const st = getPartyStats(partyId);
+  const txt = `*KhetiHisab — Udhaar Statement*\nParty: ${p.name}\nDate: ${fmtDate(todayStr())}\n\n• Cash/UPI Kharid: ${fmtINR(st.cashUpiTotal)}\n• Kul Udhaar: ${fmtINR(st.udhaarTotal)}\n• Kul Jama: ${fmtINR(st.jamaTotal)}\n• *Baki: ${fmtINR(st.baki)}*`;
+  window.open(`https://wa.me/${(p.phone||'').replace(/\D/g,'')}?text=${encodeURIComponent(txt)}`, '_blank');
+}
+
+function shareReportWhatsApp() {
+  const totalKharch = db.expenses.reduce((a,x) => a + num(x.amount), 0);
+  const totalBikri = db.sales.reduce((a,x) => a + num(x.netAmount), 0);
+  const totalIncome = db.incomes.reduce((a,x) => a + num(x.amount), 0);
+  const totalUdhaar = db.parties.reduce((a,p) => a + getPartyStats(p.id).baki, 0);
+  const lines = [
+    `*🌾 KhetiHisab Report (${fmtDate(todayStr())})*`,
+    `• Kul Kharch: ${fmtINR(totalKharch)}`,
+    `• Kul Bikri: ${fmtINR(totalBikri)}`,
+    `• Anya Aamdani: ${fmtINR(totalIncome)}`,
+    `• Dukan Udhaar Baki: ${fmtINR(totalUdhaar)}`,
+    '', '*Active Faslein:*',
+    ...db.khets.filter(k=>k.activeCrop).map(k => `- ${k.name}: ${k.activeCrop.name} (${daysBetween(k.activeCrop.sowDate)} Din) · ${fmtINR(getActiveCropCost(k))}`)
+  ];
+  window.open(`https://wa.me/?text=${encodeURIComponent(lines.join('\n'))}`, '_blank');
+}
+
+function openIncomeModal() {
+  openModal(`
+    <h3 class="text-base font-extrabold mb-3">💰 Anya Aamdani</h3>
+    <div class="space-y-2.5 text-xs">
+      <input id="in_title" placeholder="e.g. Bhusa Bikri / Fasal Bima / Bonus *" class="w-full p-2.5 rounded-xl border" />
+      <div class="grid grid-cols-2 gap-2">
+        <input id="in_amt" type="number" placeholder="Rashi (₹) *" class="p-2.5 rounded-xl border font-bold" />
+        <input id="in_date" type="date" value="${todayStr()}" class="p-2.5 rounded-xl border" />
+      </div>
+      <select id="in_mode" class="w-full p-2.5 rounded-xl border"><option>Cash</option><option>UPI</option><option>Bank</option></select>
+      <button onclick="saveIncome()" class="w-full py-3 rounded-xl bg-emerald-700 text-white font-extrabold">Save Aamdani</button>
+    </div>
+  `);
+}
+function saveIncome() {
+  const title = document.getElementById('in_title').value.trim();
+  const amount = num(document.getElementById('in_amt').value);
+  if (!title || amount <= 0) return showToast('Title aur Rashi darj karein');
+  db.incomes.unshift({ id: uid('in'), title, amount, date: document.getElementById('in_date').value || todayStr(), mode: document.getElementById('in_mode').value, khetId: '', cropName: '', note: '' });
+  saveDB(); closeModal(); renderAll(); showToast('Aamdani save ho gayi');
+}
+function deleteIncome(id) { db.incomes = db.incomes.filter(i => i.id !== id); saveDB(); renderAll(); }
+
+function openReminderModal() {
+  openModal(`
+    <h3 class="text-base font-extrabold mb-3">🔔 Naya Reminder</h3>
+    <div class="space-y-2.5 text-xs">
+      <input id="rm_title" placeholder="e.g. Chana Spray-2 / Narmada Paani *" class="w-full p-2.5 rounded-xl border" />
+      <input id="rm_date" type="date" value="${todayStr()}" class="w-full p-2.5 rounded-xl border" />
+      <button onclick="saveReminder()" class="w-full py-3 rounded-xl bg-amber-500 text-white font-extrabold">Save Reminder</button>
+    </div>
+  `);
+}
+function saveReminder() {
+  const title = document.getElementById('rm_title').value.trim();
+  if (!title) return showToast('Reminder likhein');
+  db.reminders.push({ id: uid('rm'), title, date: document.getElementById('rm_date').value || todayStr(), khetId: '', done: false });
+  saveDB(); closeModal(); renderAll(); showToast('Reminder set ho gaya');
+}
+function toggleReminderDone(id) { const r = db.reminders.find(x => x.id === id); if (r) r.done = !r.done; saveDB(); renderAll(); }
+function deleteReminder(id) { db.reminders = db.reminders.filter(x => x.id !== id); saveDB(); renderAll(); }
+
+/* =========================================================
+   MINI KHETI AI CHATBOT MODAL (HIGHER MODEL + MULTI-TURN)
+   ========================================================= */
+function openAiChat(khetId = '') {
+  const activeKhets = getActiveKhetsWithCrops();
+  if (khetId) ui.selectedAiCropKey = khetId;
+  else if (!ui.selectedAiCropKey && activeKhets.length) ui.selectedAiCropKey = activeKhets[0].id;
+  ui.clearChatConfirm = false;
+
+  const sel = activeKhets.find(k => k.id === ui.selectedAiCropKey) || activeKhets[0];
+  const cfg = getAiSettings();
+  const age = sel ? daysBetween(sel.activeCrop.sowDate) : 0;
+  const offline = sel ? getOfflineTip(sel.activeCrop.name, age) : null;
+
+  openModal(`
+    <div class="flex items-center justify-between pb-2 border-b">
+      <div>
+        <h3 class="text-sm font-extrabold text-emerald-950">✨ Kheti AI Expert Chat</h3>
+        <div class="text-[10px] text-gray-500">Model: <b>${esc(cfg.model)}</b> (Auto-Fallback) · Privacy Safe</div>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button onclick="openSettingsModal('ai')" class="px-2 py-1 rounded-lg bg-gray-100 text-[11px] font-bold">🔑 Key</button>
+        <button id="clearChatBtn" onclick="clearAiChat()" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 text-[11px] font-bold">Clear</button>
+      </div>
+    </div>
+
+    ${sel ? `
+      <div class="mt-2 bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-xs">
+        <div class="flex items-center justify-between">
+          <span class="font-extrabold text-emerald-900">${esc(sel.name)} · ${esc(sel.activeCrop.name)} (${age} Din)</span>
+          <span class="text-[10px] font-bold text-emerald-700">${esc(offline.stage)}</span>
+        </div>
+        <p class="text-[11px] text-gray-700 mt-1">${esc(offline.tip)}</p>
+      </div>` : ''}
+
+    <div id="aiChatThread" class="my-2.5 space-y-2 max-h-[42dvh] overflow-y-auto pr-1">${renderChatMessagesHTML()}</div>
+
+    <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-2">
+      ${['Abhi konsa spray/khaad sahi rahega?', 'Is umar mein paani dein ya nahi?', 'Patti peeli / keede ka upay?', 'Agle 10 din ka plan batao'].map(q => `
+        <button onclick="askQuickAi('${q.replace(/'/g,"\\'")}')" class="shrink-0 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-900">${q}</button>
+      `).join('')}
+    </div>
+
+    <div class="flex gap-2">
+      <input id="aiUserInp" onkeydown="if(event.key==='Enter') sendAiMessage()" placeholder="Fasal ke baare mein sawal puchhein..." class="flex-1 px-3 py-2.5 rounded-xl border border-gray-300 text-xs outline-none focus:border-emerald-700" />
+      <button onclick="sendAiMessage()" class="px-4 py-2.5 rounded-xl bg-emerald-800 text-white text-xs font-extrabold">Bhejein</button>
+    </div>
+  `);
+  const th = document.getElementById('aiChatThread');
+  if (th) th.scrollTop = th.scrollHeight;
+}
+
+function renderChatMessagesHTML() {
+  if (!db.chatHistory.length && !ui.aiLoading) {
+    return `<div class="text-center text-xs text-gray-400 py-6">Sawal likhein ya neeche diye quick chips par tap karein.<br><span class="text-[10px]">AI ko aapka ₹, bill ya dukan ka naam kabhi nahi bheja jata.</span></div>`;
+  }
+  let html = db.chatHistory.map(m => `
+    <div class="flex ${m.role==='user'?'justify-end':'justify-start'}">
+      <div class="max-w-[88%] rounded-2xl px-3 py-2 text-xs leading-relaxed whitespace-pre-line ${m.role==='user'?'bg-emerald-800 text-white rounded-br-sm':'bg-gray-100 text-gray-900 rounded-bl-sm'}">
+        ${esc(m.text).replace(/\*\*(.*?)\*\*/g, '<b>$1</b>')}
+        ${m.modelUsed ? `<div class="text-[9px] text-gray-400 mt-1 text-right">${esc(m.modelUsed)}</div>` : ''}
+      </div>
+    </div>`).join('');
+  if (ui.aiLoading) {
+    html += `<div class="flex justify-start"><div class="bg-gray-100 rounded-2xl px-3 py-2 text-xs text-gray-600 flex items-center gap-2"><div class="dot-typing"><span></span><span></span><span></span></div> Soch raha hoon...</div></div>`;
+  }
+  return html;
+}
+
+function askQuickAi(q) {
+  const inp = document.getElementById('aiUserInp');
+  if (inp) inp.value = q;
+  sendAiMessage();
+}
+
+async function sendAiMessage() {
+  const inp = document.getElementById('aiUserInp');
+  const q = inp?.value.trim();
+  if (!q || ui.aiLoading) return;
+  const cfg = getAiSettings();
+  if (!cfg.apiKey) { showToast('Pehle Settings → AI Key mein Gemini Key dalein'); openSettingsModal('ai'); return; }
+
+  const sel = getKhet(ui.selectedAiCropKey) || getActiveKhetsWithCrops()[0];
+  const ctx = sel ? buildSafeCropContext(sel) : 'Region: Madhya Pradesh (Kaali Mitti). Koi active fasal selected nahi hai.';
+  const fullPrompt = `[Khet Context]\n${ctx}\n\n[Kisan ka Sawal]\n${q}`;
+
+  inp.value = '';
+  db.chatHistory.push({ role: 'user', text: q, ts: Date.now() });
+  ui.aiLoading = true;
+  const th = document.getElementById('aiChatThread');
+  if (th) { th.innerHTML = renderChatMessagesHTML(); th.scrollTop = th.scrollHeight; }
+
+  try {
+    const res = await callGeminiAI(fullPrompt, db.chatHistory.slice(0, -1), false);
+    db.chatHistory.push({ role: 'model', text: res.text, modelUsed: res.modelUsed + (res.wasFallback ? ' (Fallback)' : ''), ts: Date.now() });
+    db.chatHistory = db.chatHistory.slice(-30);
+    saveDB();
+  } catch (e) {
+    db.chatHistory.push({ role: 'model', text: `⚠️ Error: ${e.message}\nSettings → AI Key mein key ya model check karein.`, ts: Date.now() });
+  } finally {
+    ui.aiLoading = false;
+    const th2 = document.getElementById('aiChatThread');
+    if (th2) { th2.innerHTML = renderChatMessagesHTML(); th2.scrollTop = th2.scrollHeight; }
+  }
+}
+
+function clearAiChat() {
+  if (!ui.clearChatConfirm) {
+    ui.clearChatConfirm = true;
+    const b = document.getElementById('clearChatBtn');
+    if (b) b.textContent = 'Confirm?';
+    return;
+  }
+  db.chatHistory = [];
+  ui.clearChatConfirm = false;
+  saveDB();
+  const th = document.getElementById('aiChatThread');
+  if (th) th.innerHTML = renderChatMessagesHTML();
+  const b = document.getElementById('clearChatBtn');
+  if (b) b.textContent = 'Clear';
+}
+
+/* =========================================================
+   SETTINGS: AI KEY & MODEL, UNIVERSAL RESTORE, PIN LOCK
+   ========================================================= */
+function openSettingsModal(tab = 'backup') {
+  ui.settingsTab = tab;
+  const cfg = getAiSettings();
+  const hasSnap = Boolean(localStorage.getItem(SNAPSHOT_KEY));
+  const curPin = localStorage.getItem(PIN_STORAGE_KEY) || '';
+
+  openModal(`
+    <h3 class="text-base font-extrabold mb-3">⚙️ Settings & Data Safety</h3>
+    <div class="flex bg-gray-100 rounded-xl p-1 mb-3 text-xs font-bold">
+      <button onclick="openSettingsModal('ai')" class="flex-1 py-1.5 rounded-lg ${tab==='ai'?'bg-white text-emerald-800 shadow-xs':'text-gray-600'}">✨ AI Key</button>
+      <button onclick="openSettingsModal('backup')" class="flex-1 py-1.5 rounded-lg ${tab==='backup'?'bg-white text-emerald-800 shadow-xs':'text-gray-600'}">💾 Backup</button>
+      <button onclick="openSettingsModal('pin')" class="flex-1 py-1.5 rounded-lg ${tab==='pin'?'bg-white text-emerald-800 shadow-xs':'text-gray-600'}">🔒 PIN</button>
+    </div>
+
+    ${tab === 'ai' ? `
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="font-bold text-gray-700">Gemini API Key (Sirf aapke phone mein save hogi)</label>
+          <input id="set_apiKey" type="password" value="${esc(cfg.apiKey)}" placeholder="AIzaSy..." class="w-full mt-1 p-2.5 rounded-xl border border-gray-300" />
+          <p class="text-[10px] text-gray-500 mt-1">Yeh key kabhi GitHub ya JSON backup mein upload nahi hoti.</p>
+        </div>
+        <div>
+          <label class="font-bold text-gray-700">AI Model (Best Result ke liye Pro)</label>
+          <select id="set_model" class="w-full mt-1 p-2.5 rounded-xl border border-gray-300 font-semibold">
+            <option value="gemini-2.5-pro" ${cfg.model==='gemini-2.5-pro'?'selected':''}>Gemini 2.5 Pro (Best Accuracy · Auto-Fallback to Flash)</option>
+            <option value="gemini-2.5-flash" ${cfg.model==='gemini-2.5-flash'?'selected':''}>Gemini 2.5 Flash (Fast & High Free Limit)</option>
+            <option value="gemini-2.5-flash-lite" ${cfg.model==='gemini-2.5-flash-lite'?'selected':''}>Gemini 2.5 Flash-Lite (Ultra Fast)</option>
+          </select>
+        </div>
+        <label class="flex items-center gap-2 font-semibold text-gray-700">
+          <input id="set_search" type="checkbox" ${cfg.useSearch?'checked':''} class="accent-emerald-700" />
+          Google Search Grounding (Paid key ke liye; Free key par band rakhein)
+        </label>
+        <button onclick="saveAiSettings()" class="w-full py-3 rounded-xl bg-emerald-800 text-white font-extrabold">Save AI Settings</button>
+      </div>
+    ` : tab === 'backup' ? `
+      <div class="space-y-2.5 text-xs">
+        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-emerald-950">
+          Khet: <b>${db.khets.length}</b> · Kharch: <b>${db.expenses.length}</b> · Stock: <b>${db.stocks.length}</b> · Parties: <b>${db.parties.length}</b>
+        </div>
+        <button onclick="exportBackupJSON()" class="w-full py-3 rounded-xl bg-emerald-800 text-white font-extrabold">⬇️ JSON Backup Download Karein</button>
+        <button onclick="document.getElementById('restoreFileInput').click()" class="w-full py-3 rounded-xl bg-sky-700 text-white font-extrabold">⬆️ JSON File Se Restore Karein (Universal Fix)</button>
+
+        <div class="border-t pt-2.5 space-y-1.5">
+          <label class="font-bold text-gray-700">Ya Seedha JSON Text Paste Karein:</label>
+          <textarea id="pasteJsonBox" rows="3" placeholder='{"khets":[...]} ya purana backup text yahan paste karein...' class="w-full p-2 rounded-xl border border-gray-300 text-[11px] font-mono"></textarea>
+          <button onclick="restoreFromPastedText()" class="w-full py-2.5 rounded-xl bg-indigo-700 text-white font-bold">📋 Paste JSON Restore Karein</button>
+        </div>
+
+        <div id="restoreDiagBox" class="hidden bg-rose-50 border border-rose-200 rounded-xl p-2.5 text-[11px] text-rose-900 break-words"></div>
+
+        ${hasSnap ? `<button onclick="restoreAutoSnapshot()" class="w-full py-2.5 rounded-xl bg-amber-100 text-amber-900 font-bold">↩️ Pichhla Auto-Snapshot Wapas Layein</button>` : ''}
+        <p class="text-[10px] text-gray-500">Restore se pehle app apne aap purane data ka snapshot save kar leti hai, aur 0 match hone par aapka purana data nahi mitta.</p>
+      </div>
+    ` : `
+      <div class="space-y-3 text-xs">
+        <p class="text-gray-600">4-digit PIN set karein (hatane ke liye khaali chhod kar Save dabayein).</p>
+        <input id="set_pin" type="password" inputmode="numeric" maxlength="4" value="${esc(curPin)}" placeholder="4-digit PIN" class="w-full p-2.5 rounded-xl border text-center text-lg tracking-widest" />
+        <button onclick="savePinSetting()" class="w-full py-3 rounded-xl bg-emerald-800 text-white font-extrabold">Save PIN</button>
+      </div>
+    `}
+  `);
+}
+
+function saveAiSettings() {
+  localStorage.setItem(AI_KEY_STORAGE, document.getElementById('set_apiKey').value.trim());
+  localStorage.setItem(AI_MODEL_STORAGE, document.getElementById('set_model').value);
+  localStorage.setItem(AI_SEARCH_STORAGE, document.getElementById('set_search').checked ? '1' : '0');
+  localStorage.removeItem(AI_TIP_CACHE_KEY);
+  closeModal(); renderAll(); showToast('AI Model & Key save ho gayi!');
+}
+
+function exportBackupJSON() {
+  const payload = JSON.stringify(db, null, 2);
+  const blob = new Blob([payload], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `khetihisab-backup-${todayStr()}.json`;
+  a.click();
+  showToast('JSON Backup download ho gaya');
+}
+
+function processRestoreText(rawText) {
+  const diag = document.getElementById('restoreDiagBox');
+  if (diag) diag.classList.add('hidden');
+  try {
+    const clean = String(rawText || '').replace(/^\uFEFF/, '').trim();
+    if (!clean) return showToast('File ya text khaali hai');
+    let parsed = JSON.parse(clean);
+    if (typeof parsed === 'string') parsed = JSON.parse(parsed);
+
+    const unwrapped = unwrapPayload(parsed);
+    const nextDb = normalizeDB(unwrapped);
+    const total = countDbRecords(nextDb);
+
+    if (total === 0) {
+      const topKeys = unwrapped && typeof unwrapped === 'object' ? Object.keys(unwrapped).join(', ') : typeof unwrapped;
+      const msg = `Data match nahi hua (purana data safe hai). Aapki JSON file ke keys yeh mile: [ ${topKeys || 'koi nahi'} ]. Yeh keys mujhe bhej dein.`;
+      if (diag) { diag.textContent = msg; diag.classList.remove('hidden'); }
+      else alert(msg);
+      return;
+    }
+
+    autoSnapshot();
+    db = nextDb;
+    saveDB();
+    closeModal();
+    renderAll();
+    showToast(`Restore OK! (${db.khets.length} Khet, ${db.expenses.length} Kharch, ${db.stocks.length} Stock, ${db.parties.length} Party)`, 3800);
+  } catch (e) {
+    const msg = 'JSON Parse Error: ' + e.message;
+    if (diag) { diag.textContent = msg; diag.classList.remove('hidden'); }
+    else alert(msg);
+  }
+}
+
+function handleRestoreFile(ev) {
+  const file = ev.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => processRestoreText(reader.result);
+  reader.readAsText(file);
+  ev.target.value = '';
+}
+
+function restoreFromPastedText() {
+  const txt = document.getElementById('pasteJsonBox')?.value;
+  processRestoreText(txt);
+}
+
+function restoreAutoSnapshot() {
+  try {
+    const snap = JSON.parse(localStorage.getItem(SNAPSHOT_KEY) || 'null');
+    if (!snap?.data) return showToast('Koi snapshot nahi mila');
+    db = normalizeDB(snap.data);
+    saveDB(); closeModal(); renderAll(); showToast('Auto-Snapshot wapas aa gaya!');
+  } catch (e) { showToast('Snapshot error'); }
+}
+
+function savePinSetting() {
+  const p = document.getElementById('set_pin').value.trim();
+  if (p && !/^\d{4}$/.test(p)) return showToast('Sirf 4 digit number dalein');
+  if (p) localStorage.setItem(PIN_STORAGE_KEY, p);
+  else localStorage.removeItem(PIN_STORAGE_KEY);
+  closeModal(); showToast(p ? 'PIN Lock lag gaya' : 'PIN Lock hat gaya');
+}
+
+function checkPinLock() {
+  const pin = localStorage.getItem(PIN_STORAGE_KEY);
+  if (pin && /^\d{4}$/.test(pin)) {
+    const ov = document.getElementById('pinOverlay');
+    ov.classList.remove('hidden');
+    ov.classList.add('flex');
+  }
+}
+function verifyPin() {
+  const pin = localStorage.getItem(PIN_STORAGE_KEY);
+  if (document.getElementById('pinInput').value === pin) {
+    document.getElementById('pinOverlay').classList.add('hidden');
+  } else {
+    document.getElementById('pinErr').textContent = 'Galat PIN!';
+  }
+}
+
+/* ---------- BOOT ---------- */
+checkPinLock();
+renderAll();
+</script>
+</body>
+</html>
