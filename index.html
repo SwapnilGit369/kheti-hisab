@@ -2274,7 +2274,54 @@ ${buildCropContextString(crop)}`;
       if (!inp) return;
       state.geminiApiKey = inp.value.trim();
       saveState();
+      const st = document.getElementById('ai-key-test-status');
+      if (st) {
+        st.textContent = state.geminiApiKey ? 'Key save ho gayi. Ab "Test Key" dabakar check karein.' : 'Key hata di gayi hai.';
+        st.className = 'text-[10.5px] font-bold text-sub';
+      }
       showToast(state.geminiApiKey ? 'Gemini API Key save ho gayi!' : 'API Key hata di gayi');
+    }
+
+    async function testGeminiApiKey() {
+      const inp = document.getElementById('set-gemini-key');
+      const st = document.getElementById('ai-key-test-status');
+      const btn = document.getElementById('btn-test-gemini-key');
+      const key = (inp ? inp.value : (state.geminiApiKey || '')).trim();
+      if (!st) return;
+
+      st.textContent = 'Testing... Gemini server se sampark ho raha hai';
+      st.className = 'text-[10.5px] font-bold text-amber-800 animate-pulse';
+      if (btn) btn.disabled = true;
+
+      try {
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(key)}`;
+        const resp = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: 'Sirf "OK" likhein.' }] }]
+          })
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+          const msg = data?.error?.message || `HTTP ${resp.status}`;
+          throw new Error(msg);
+        }
+        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        if (reply) {
+          if (key) { state.geminiApiKey = key; saveState(); }
+          st.textContent = '✅ Key Sahi Hai! Gemini AI kaam kar raha hai.';
+          st.className = 'text-[10.5px] font-extrabold text-emerald-700';
+          showToast('Gemini AI Key sahi hai!');
+        } else {
+          throw new Error('Khali jawab mila');
+        }
+      } catch (err) {
+        st.textContent = `❌ Error: ${err.message || 'Key galat hai ya internet band hai'}`;
+        st.className = 'text-[10.5px] font-bold text-rose-700';
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     }
 
     function openSettingsSheet(tab = 'khet') {
@@ -2287,7 +2334,7 @@ ${buildCropContextString(crop)}`;
       } else if (tab === 'cats') {
         body = `<div class="space-y-2">${state.categories.map(c => `<div class="bg-white border border-line rounded-2xl p-3 flex justify-between items-center"><span class="text-xs font-extrabold flex items-center gap-2"><span class="w-3 h-3 rounded-full" style="background:${c.color}"></span>${escHtml(c.name)}</span><span class="text-[10px] font-bold text-sub">${c.subs.length} items</span></div>`).join('')}</div>`;
       } else {
-        body = `<div class="space-y-3"><div class="rounded-2xl bg-emerald-50 border border-emerald-300 p-3 space-y-2"><p class="text-xs font-extrabold text-[#0A3628]">0. Gemini AI Key (Phone / Hosting ke liye)</p><p class="text-[10.5px] font-semibold text-sub">Preview mein bina key ke chalta hai. Apne phone/website par chalane ke liye Google AI Studio ki free key yahan dalein.</p><div class="flex gap-1.5"><input type="password" id="set-gemini-key" value="${escHtml(state.geminiApiKey || '')}" placeholder="AIza..." class="flex-1 bg-white border border-emerald-300 rounded-xl px-2.5 py-2 text-xs font-mono"><button type="button" onclick="saveGeminiApiKey()" class="px-3 py-2 rounded-xl bg-[#0A3628] text-white text-xs font-extrabold">Save</button></div></div><div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-3 space-y-2"><p class="text-xs font-extrabold text-[#0A3628]">1. Backup JSON</p><div class="grid grid-cols-2 gap-2"><button onclick="downloadBackupJSON()" class="py-2 rounded-xl bg-[#0A3628] text-white text-xs font-extrabold">Download .json</button><button onclick="copyBackupText()" class="py-2 rounded-xl bg-white border border-emerald-300 text-[#0A3628] text-xs font-extrabold">Copy JSON</button></div></div><div class="rounded-2xl bg-canvas border border-line p-3 space-y-2"><p class="text-xs font-extrabold">2. Restore Backup</p><button onclick="triggerRestoreFilePicker()" class="w-full py-2 rounded-xl bg-white border border-line text-xs font-extrabold">JSON File Chunein</button></div><div class="rounded-2xl bg-canvas border border-line p-3 space-y-2"><p class="text-xs font-extrabold">3. PNG App Icons</p><div class="grid grid-cols-2 gap-2"><button onclick="downloadPngIcon(192)" class="py-2 rounded-xl bg-white border border-line text-xs font-extrabold">icon-192.png</button><button onclick="downloadPngIcon(512)" class="py-2 rounded-xl bg-white border border-line text-xs font-extrabold">icon-512.png</button></div></div><div class="rounded-2xl bg-rose-50 border border-rose-200 p-3 space-y-2"><p class="text-xs font-extrabold text-rose-900">4. Full DB Reset</p><div class="flex gap-1.5"><input type="text" id="full-reset-confirm-input" placeholder="RESET likhein" class="flex-1 bg-white border border-rose-300 rounded-xl px-3 py-2 text-xs font-extrabold uppercase"><button onclick="executeFullDbReset()" class="px-3.5 py-2 rounded-xl bg-rose-700 text-white text-xs font-extrabold">Reset</button></div></div></div>`;
+        body = `<div class="space-y-3"><div class="rounded-2xl bg-emerald-50 border border-emerald-300 p-3 space-y-2"><p class="text-xs font-extrabold text-[#0A3628]">0. Gemini AI Key (Phone / Hosting ke liye)</p><p class="text-[10.5px] font-semibold text-sub">Preview mein bina key ke chalta hai. Apne phone/website par chalane ke liye Google AI Studio ki free key yahan dalein.</p><div class="flex gap-1.5"><input type="password" id="set-gemini-key" value="${escHtml(state.geminiApiKey || '')}" placeholder="AIza..." class="flex-1 bg-white border border-emerald-300 rounded-xl px-2.5 py-2 text-xs font-mono"><button type="button" onclick="saveGeminiApiKey()" class="px-3 py-2 rounded-xl bg-[#0A3628] text-white text-xs font-extrabold">Save</button><button type="button" id="btn-test-gemini-key" onclick="testGeminiApiKey()" class="px-3 py-2 rounded-xl bg-amber-500 text-white text-xs font-extrabold disabled:opacity-50">Test</button></div><p id="ai-key-test-status" class="text-[10.5px] font-bold text-sub">${state.geminiApiKey ? 'Key saved hai — "Test" dabakar verify karein.' : 'Abhi koi custom key save nahi hai.'}</p></div><div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-3 space-y-2"><p class="text-xs font-extrabold text-[#0A3628]">1. Backup JSON</p><div class="grid grid-cols-2 gap-2"><button onclick="downloadBackupJSON()" class="py-2 rounded-xl bg-[#0A3628] text-white text-xs font-extrabold">Download .json</button><button onclick="copyBackupText()" class="py-2 rounded-xl bg-white border border-emerald-300 text-[#0A3628] text-xs font-extrabold">Copy JSON</button></div></div><div class="rounded-2xl bg-canvas border border-line p-3 space-y-2"><p class="text-xs font-extrabold">2. Restore Backup</p><button onclick="triggerRestoreFilePicker()" class="w-full py-2 rounded-xl bg-white border border-line text-xs font-extrabold">JSON File Chunein</button></div><div class="rounded-2xl bg-canvas border border-line p-3 space-y-2"><p class="text-xs font-extrabold">3. PNG App Icons</p><div class="grid grid-cols-2 gap-2"><button onclick="downloadPngIcon(192)" class="py-2 rounded-xl bg-white border border-line text-xs font-extrabold">icon-192.png</button><button onclick="downloadPngIcon(512)" class="py-2 rounded-xl bg-white border border-line text-xs font-extrabold">icon-512.png</button></div></div><div class="rounded-2xl bg-rose-50 border border-rose-200 p-3 space-y-2"><p class="text-xs font-extrabold text-rose-900">4. Full DB Reset</p><div class="flex gap-1.5"><input type="text" id="full-reset-confirm-input" placeholder="RESET likhein" class="flex-1 bg-white border border-rose-300 rounded-xl px-3 py-2 text-xs font-extrabold uppercase"><button onclick="executeFullDbReset()" class="px-3.5 py-2 rounded-xl bg-rose-700 text-white text-xs font-extrabold">Reset</button></div></div></div>`;
       }
       openSheet('Settings, Backup & Masters', `<div id="settings-sheet-marker" class="grid grid-cols-4 gap-1 bg-canvas p-1 rounded-xl border border-line mb-3"><button onclick="openSettingsSheet('khet')" class="py-1.5 rounded-lg text-[11px] font-extrabold ${tab==='khet'?'bg-[#0A3628] text-white':'text-sub'}">Khet</button><button onclick="openSettingsSheet('parties')" class="py-1.5 rounded-lg text-[11px] font-extrabold ${tab==='parties'?'bg-[#0A3628] text-white':'text-sub'}">Party</button><button onclick="openSettingsSheet('cats')" class="py-1.5 rounded-lg text-[11px] font-extrabold ${tab==='cats'?'bg-[#0A3628] text-white':'text-sub'}">Cats</button><button onclick="openSettingsSheet('data')" class="py-1.5 rounded-lg text-[11px] font-extrabold ${tab==='data'?'bg-[#0A3628] text-white':'text-sub'}">Backup</button></div>${body}`);
     }
