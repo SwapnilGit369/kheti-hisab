@@ -443,7 +443,7 @@
         }
       } catch (err) {
         cloudStatusType = 'err';
-        cloudStatusMsg = `❌ Save Error: ${err.message || 'Check URL/Key/SQL'}`;
+        cloudStatusMsg = `❌ Save Error (${cfg.url}): ${err.message || 'Check URL/Key/Network'}`;
         if (!silent) openSettingsSheet('data');
       }
     }
@@ -491,7 +491,7 @@
         openSettingsSheet('data');
       } catch (err) {
         cloudStatusType = 'err';
-        cloudStatusMsg = `❌ Restore Error: ${err.message || 'Check URL/Key/SQL'}`;
+        cloudStatusMsg = `❌ Restore Error (${cfg.url}): ${err.message || 'Check URL/Key/Network'}`;
         openSettingsSheet('data');
       }
     }
@@ -699,7 +699,7 @@ grant select, insert, update, delete on table public.khetihisab_backups to anon,
       openSettingsSheet('data');
 
       try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${encodeURIComponent(key)}`, {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'OK likho' }] }] })
@@ -722,7 +722,7 @@ grant select, insert, update, delete on table public.khetihisab_backups to anon,
 
     async function callGeminiKhetiAI(contents, systemInstruction, useSearch = true) {
       const apiKey = getUserGeminiKey() || '';
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
 
       async function doReq(withSearch) {
         const body = { contents };
