@@ -339,11 +339,152 @@
     const TODAY = getTodayStr();
     const STORAGE_KEY = 'khetihisab_live_v1';
     const AI_KEY_STORAGE = 'khetihisab_gemini_key_v1';
+    const SUPABASE_CFG_STORAGE = 'khetihisab_supabase_cfg_v1';
     const BIGHA_PER_ACRE = 1.5;
-    const UOMS = ['Ghanta', 'Bigha', 'Acre', 'Quintal', 'Trip', 'Bori', 'Kg', 'Litre', 'Packet', 'Tanki', 'Din', 'Trolley', 'Mahina', 'Nag', 'Lumpsum'];
 
     function escHtml(s) {
-      return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      scheduleCloudAutoSync();
+    }
+
+    // ==================== SUPABASE CLOUD SYNC & RESTORE ====================
+    let cloudSyncTimer = null;
+    let cloudStatusMsg = '';
+    let cloudStatusType = ''; // 'ok' | 'err' | 'busy'
+
+    function getSupabaseCfg() {
+      try {
+        const raw = localStorage.getItem(SUPABASE_CFG_STORAGE);
+        return raw ? JSON.parse(raw) : { url: '', key: '', syncId: '', auto: true };
+      } catch (e) {
+        return { url: '', key: '', syncId: '', auto: true };
+      }
+    }
+
+    function saveSupabaseCfgFromUI() {
+      const url = (document.getElementById('sb-url-input')?.value || '').trim().replace(/\/+$/, '');
+      const key = (document.getElementById('sb-key-input')?.value || '').trim();
+      const syncId = (document.getElementById('sb-syncid-input')?.value || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+      const auto = !!document.getElementById('sb-auto-sync')?.checked;
+      try {
+        localStorage.setItem(SUPABASE_CFG_STORAGE, JSON.stringify({ url, key, syncId, auto }));
+      } catch (e) {}
+      cloudStatusType = '';
+      cloudStatusMsg = (url && key && syncId) ? 'Settings save ho gayi! Ab Save / Restore dabayein.' : 'URL, Anon Key aur Sync ID teeno bharein.';
+      showToast('Supabase settings save ho gayi!');
+      openSettingsSheet('data');
+    }
+
+    function scheduleCloudAutoSync() {
+      const cfg = getSupabaseCfg();
+      if (!cfg.auto || !cfg.url || !cfg.key || !cfg.syncId) return;
+      clearTimeout(cloudSyncTimer);
+      cloudSyncTimer = setTimeout(() => { pushStateToSupabase(true); }, 1800);
+    }
+
+    async function pushStateToSupabase(silent = false) {
+      const cfg = getSupabaseCfg();
+      if (!cfg.url || !cfg.key || !cfg.syncId) {
+        if (!silent) {
+          cloudStatusType = 'err';
+          cloudStatusMsg = '⚠️ Pehle Supabase URL, Anon Key aur Sync ID save karein.';
+          openSettingsSheet('data');
+        }
+        return;
+      }
+      if (!silent) {
+        cloudStatusType = 'busy';
+        cloudStatusMsg = 'Online Supabase par save ho raha hai...';
+        openSettingsSheet('data');
+      }
+      try {
+        const res = await fetch(`${cfg.url}/rest/v1/khetihisab_backups?on_conflict=sync_id`, {
+          method: 'POST',
+          headers: {
+            'apikey': cfg.key,
+            'Authorization': `Bearer ${cfg.key}`,
+            'Content-Type': 'application/json',
+            'Prefer': 'resolution=merge-duplicates,return=minimal'
+          },
+          body: JSON.stringify({
+            sync_id: cfg.syncId,
+            data: buildBackupPayload().data,
+            updated_at: new Date().toISOString()
+          })
+        });
+        if (!res.ok) {
+          const errTxt = await res.text().catch(() => '');
+          throw new Error(errTxt || `HTTP ${res.status}`);
+        }
+        cloudStatusType = 'ok';
+        cloudStatusMsg = `✅ Cloud Backup Saved (${new Date().toLocaleTimeString('en-IN')})`;
+        if (!silent) {
+          showToast('Supabase par online save ho gaya!');
+          openSettingsSheet('data');
+        }
+      } catch (err) {
+        cloudStatusType = 'err';
+        cloudStatusMsg = `❌ Save Error: ${err.message || 'Table/Key check karein'}`;
+        if (!silent) openSettingsSheet('data');
+      }
+    }
+
+    async function pullStateFromSupabase() {
+      const cfg = getSupabaseCfg();
+      if (!cfg.url || !cfg.key || !cfg.syncId) {
+        cloudStatusType = 'err';
+        cloudStatusMsg = '⚠️ Pehle Supabase URL, Anon Key aur Sync ID save karein.';
+        openSettingsSheet('data');
+        return;
+      }
+      cloudStatusType = 'busy';
+      cloudStatusMsg = 'Supabase se data laya ja raha hai...';
+      openSettingsSheet('data');
+      try {
+        const res = await fetch(`${cfg.url}/rest/v1/khetihisab_backups?sync_id=eq.${encodeURIComponent(cfg.syncId)}&select=data,updated_at&limit=1`, {
+          method: 'GET',
+          headers: {
+            'apikey': cfg.key,
+            'Authorization': `Bearer ${cfg.key}`
+          }
+        });
+        if (!res.ok) {
+          const errTxt = await res.text().catch(() => '');
+          throw new Error(errTxt || `HTTP ${res.status}`);
+        }
+        const rows = await res.json();
+        if (!Array.isArray(rows) || !rows.length || !rows[0].data) {
+          cloudStatusType = 'err';
+          cloudStatusMsg = `⚠️ Sync ID "${cfg.syncId}" ke liye koi backup nahi mila.`;
+          openSettingsSheet('data');
+          return;
+        }
+        pendingRestoreData = validateAndParseBackup(JSON.stringify(rows[0].data));
+        cloudStatusType = 'ok';
+        cloudStatusMsg = `✅ Cloud Backup Mila (${rows[0].updated_at ? fmtDate(rows[0].updated_at.slice(0, 10)) : 'Ready'}). Neeche Confirm Restore dabayein!`;
+        showToast('Cloud backup mil gaya — Confirm Restore dabayein');
+        openSettingsSheet('data');
+      } catch (err) {
+        cloudStatusType = 'err';
+        cloudStatusMsg = `❌ Restore Error: ${err.message || 'Table/Key check karein'}`;
+        openSettingsSheet('data');
+      }
+    }
+
+    function copySupabaseSql() {
+      const sql = `create table if not exists public.khetihisab_backups (\n  sync_id text primary key,\n  data jsonb not null,\n  updated_at timestamptz default now()\n);\nalter table public.khetihisab_backups enable row level security;\ncreate policy "allow_anon_all" on public.khetihisab_backups for all using (true) with check (true);`;
+      const ta = document.createElement('textarea');
+      ta.value = sql;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('Supabase SQL copy ho gaya!');
     }
     function areaToBigha(area, unit) {
       const val = parseFloat(area) || 0;
@@ -455,7 +596,6 @@
       } catch (e) {}
       return getEmptyState();
     }
-    function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {} }
 
     // ==================== GLOBAL UI STATE ====================
     let state = loadState();
@@ -1522,7 +1662,28 @@ Agar kisan ne **photo bheji ho aur bimari saaf na dikhe**, tab bhi mana na karei
         body = `<div class="space-y-2">${state.categories.map(c => `<div class="bg-canvas/60 border border-line rounded-xl p-2.5 text-xs"><p class="font-extrabold">${escHtml(c.name)} (${c.subs.length} items)</p></div>`).join('')}</div>`;
       } else {
         const curKey = getUserGeminiKey();
+        const sbCfg = getSupabaseCfg();
         body = `<div class="space-y-3">
+          <div class="rounded-2xl bg-indigo-50 border border-indigo-200 p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <p class="text-xs font-extrabold text-indigo-950">☁️ Supabase Online Cloud Backup</p>
+              <button type="button" onclick="copySupabaseSql()" class="px-2 py-0.5 rounded bg-white border border-indigo-300 text-[10px] font-extrabold text-indigo-900">Copy SQL</button>
+            </div>
+            <input type="text" id="sb-url-input" value="${escHtml(sbCfg.url)}" placeholder="Supabase URL (https://xxx.supabase.co)" class="w-full bg-white border border-indigo-200 rounded-xl px-2.5 py-1.5 text-[11px] font-mono">
+            <input type="password" id="sb-key-input" value="${escHtml(sbCfg.key)}" placeholder="Supabase Anon Key (eyJ...)" class="w-full bg-white border border-indigo-200 rounded-xl px-2.5 py-1.5 text-[11px] font-mono">
+            <input type="text" id="sb-syncid-input" value="${escHtml(sbCfg.syncId)}" placeholder="Aapka Unique Sync ID (e.g. rahul98260)" class="w-full bg-white border border-indigo-200 rounded-xl px-2.5 py-1.5 text-xs font-bold">
+            <label class="flex items-center gap-2 text-[11px] font-bold text-indigo-950">
+              <input type="checkbox" id="sb-auto-sync" ${sbCfg.auto !== false ? 'checked' : ''} class="w-4 h-4 accent-indigo-700">
+              <span>Auto-sync (har save par online backup)</span>
+            </label>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button type="button" onclick="saveSupabaseCfgFromUI()" class="py-2 rounded-xl bg-indigo-700 text-white text-[11px] font-extrabold">Save Cfg</button>
+              <button type="button" onclick="pushStateToSupabase(false)" class="py-2 rounded-xl bg-[#0A3628] text-white text-[11px] font-extrabold">Cloud Save</button>
+              <button type="button" onclick="pullStateFromSupabase()" class="py-2 rounded-xl bg-amber-500 text-white text-[11px] font-extrabold">Restore</button>
+            </div>
+            ${cloudStatusMsg ? `<p class="text-[11px] font-extrabold ${cloudStatusType==='ok'?'text-emerald-700':(cloudStatusType==='err'?'text-rose-700':'text-indigo-800')}">${escHtml(cloudStatusMsg)}</p>` : ''}
+            <p class="text-[10px] font-semibold text-indigo-900/80">Naye phone par same URL, Key aur Sync ID daal kar <strong>Restore</strong> dabayein.</p>
+          </div>
           <div class="rounded-2xl bg-sky-50 border border-sky-200 p-3 space-y-2">
             <p class="text-xs font-extrabold text-sky-950">✨ Gemini AI Key (Kheti Expert)</p>
             <div class="flex gap-1.5">
