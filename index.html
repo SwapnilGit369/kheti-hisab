@@ -698,7 +698,7 @@ grant select, insert, update, delete on table public.khetihisab_backups to anon,
       aiState.keyTestMsg = 'Key check ho rahi hai...';
       openSettingsSheet('data');
 
-      const models = ['gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-2.5-flash'];
+      const models = ['gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
       let lastErr = '';
       for (const model of models) {
         try {
@@ -731,8 +731,8 @@ grant select, insert, update, delete on table public.khetihisab_backups to anon,
     async function callGeminiKhetiAI(contents, systemInstruction, useSearch = true) {
       const apiKey = getUserGeminiKey() || '';
       const models = aiState.workingModel
-        ? [aiState.workingModel, 'gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-2.5-flash'].filter((v, i, a) => a.indexOf(v) === i)
-        : ['gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-2.5-flash'];
+        ? [aiState.workingModel, 'gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'].filter((v, i, a) => a.indexOf(v) === i)
+        : ['gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
 
       async function doReq(model, withSearch) {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
