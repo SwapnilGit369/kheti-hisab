@@ -362,7 +362,7 @@
         const raw = localStorage.getItem(SUPABASE_CFG_STORAGE);
         const cfg = raw ? JSON.parse(raw) : { url: '', key: '', syncId: '', auto: true };
         if (cfg.url) {
-          cfg.url = String(cfg.url).trim().replace(/\/+$/, '').replace(/\/rest\/v1\/?.*$/i, '').replace(/\/+$/, '');
+          cfg.url = String(cfg.url).replace(/[()'"\s]/g, '').replace(/\/+$/, '').replace(/\/rest\/v1\/?.*$/i, '').replace(/\/+$/, '');
           if (cfg.url && !/^https?:\/\//i.test(cfg.url)) cfg.url = 'https://' + cfg.url;
         }
         return cfg;
@@ -372,7 +372,7 @@
     }
 
     function saveSupabaseCfgFromUI() {
-      let url = (document.getElementById('sb-url-input')?.value || '').trim();
+      let url = (document.getElementById('sb-url-input')?.value || '').replace(/[()'"\s]/g, '');
       url = url.replace(/\/+$/, '').replace(/\/rest\/v1\/?.*$/i, '').replace(/\/+$/, '');
       if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url;
       const key = (document.getElementById('sb-key-input')?.value || '').trim();
