@@ -399,37 +399,85 @@
       }
       if (!silent) {
         cloudStatusType = 'busy';
-        cloudStatusMsg = 'Online Supabase par save ho raha hai...';
+        cloudStatusMsg = 'Alag-alag tables mein save ho raha hai...';
         openSettingsSheet('data');
       }
-      try {
-        const res = await fetch(`${cfg.url}/rest/v1/khetihisab_backups?on_conflict=sync_id`, {
-          method: 'POST',
-          headers: {
-            'apikey': cfg.key,
-            'Authorization': `Bearer ${cfg.key}`,
-            'Content-Type': 'application/json',
-            'Prefer': 'resolution=merge-duplicates,return=minimal'
-          },
-          body: JSON.stringify({
-            sync_id: cfg.syncId,
-            data: buildBackupPayload().data,
-            updated_at: new Date().toISOString()
-          })
-        });
-        if (!res.ok) {
-          const errTxt = await res.text().catch(() => '');
-          throw new Error(errTxt || `HTTP ${res.status}`);
+      const headers = {
+        'apikey': cfg.key,
+        'Authorization': `Bearer ${cfg.key}`,
+        'Content-Type': 'application/json',
+        'Prefer': 'resolution=merge-duplicates,return=minimal'
+      };
+      const sid = encodeURIComponent(cfg.syncId);
+      const nowIso = new Date().toISOString();
+
+      async function syncTable(table, rows) {
+        // Delete existing rows for this sync_id first so deletions also sync cleanly
+        const delRes = await fetch(`${cfg.url}/rest/v1/${table}?sync_id=eq.${sid}`, { method: 'DELETE', headers });
+        if (!delRes.ok) {
+          const errTxt = await delRes.text().catch(() => '');
+          throw new Error(`${table} delete: ${errTxt || delRes.status}`);
         }
+        if (!rows.length) return;
+        const insRes = await fetch(`${cfg.url}/rest/v1/${table}`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(rows)
+        });
+        if (!insRes.ok) {
+          const errTxt = await insRes.text().catch(() => '');
+          throw new Error(`${table} insert: ${errTxt || insRes.status}`);
+        }
+      }
+
+      try {
+        await syncTable('kh_plots', (state.plots || []).map(p => ({
+          id: p.id, sync_id: cfg.syncId, name: p.name || '', area: Number(p.area) || 0,
+          unit: p.unit || 'Bigha', theme: p.theme || 'emerald', updated_at: nowIso
+        })));
+        await syncTable('kh_categories', (state.categories || []).map(c => ({
+          id: c.id, sync_id: cfg.syncId, name: c.name || '', color: c.color || '#059669',
+          bg: c.bg || '#D1FAE5', hidden: !!c.hidden, subs: c.subs || [], updated_at: nowIso
+        })));
+        await syncTable('kh_parties', (state.parties || []).map(p => ({
+          id: p.id, sync_id: cfg.syncId, name: p.name || '', role: p.role || 'Anya',
+          phone: p.phone || '', notes: p.notes || '', updated_at: nowIso
+        })));
+        await syncTable('kh_crops', (state.crops || []).map(c => ({
+          id: c.id, sync_id: cfg.syncId, plot_id: c.plotId || null, stock_source: c.stockSource || 'khet',
+          name: c.name || '', season: c.season || '', area: Number(c.area) || 0,
+          sowing_date: c.sowingDate || '', harvest_date: c.harvestDate || '', final_date: c.finalDate || '',
+          layout_type: c.layoutType || 'Watta', layout_count: Number(c.layoutCount) || 0,
+          status: c.status || 'growing', storage_type: c.storageType || 'ghar',
+          storage_label: c.storageLabel || '', wh: c.wh || null,
+          opening_cost: Number(c.openingCost) || 0, total_qty: Number(c.totalQty) || 0,
+          sold_qty: Number(c.soldQty) || 0, qty_unknown: !!c.qtyUnknown,
+          estimated_qty: c.estimatedQty != null ? Number(c.estimatedQty) : null,
+          sales: c.sales || [], updated_at: nowIso
+        })));
+        await syncTable('kh_expenses', (state.expenses || []).map(e => ({
+          id: e.id, sync_id: cfg.syncId, crop_id: e.cropId || '', cat_id: e.catId || '',
+          sub_id: e.subId || '', uom: e.uom || 'Lumpsum', qty: Number(e.qty) || 0,
+          rate: Number(e.rate) || 0, amount: Number(e.amount) || 0, status: e.status || 'paid',
+          party_id: e.partyId || '', date: e.date || TODAY, bill_no: e.billNo || '',
+          note: e.note || '', is_warehouse_rent: !!e.isWarehouseRent, updated_at: nowIso
+        })));
+        await syncTable('kh_party_payments', (state.partyPayments || []).map(pm => ({
+          id: pm.id, sync_id: cfg.syncId, party_id: pm.partyId || '',
+          amount: Number(pm.amount) || 0, date: pm.date || TODAY,
+          mode: pm.mode || 'Cash', receipt_no: pm.receiptNo || '',
+          note: pm.note || '', updated_at: nowIso
+        })));
+
         cloudStatusType = 'ok';
-        cloudStatusMsg = `✅ Cloud Backup Saved (${new Date().toLocaleTimeString('en-IN')})`;
+        cloudStatusMsg = `✅ Sabhi 6 Tables Synced (${new Date().toLocaleTimeString('en-IN')})`;
         if (!silent) {
-          showToast('Supabase par online save ho gaya!');
+          showToast('Sabhi tables mein separate rows save ho gayi!');
           openSettingsSheet('data');
         }
       } catch (err) {
         cloudStatusType = 'err';
-        cloudStatusMsg = `❌ Save Error: ${err.message || 'Table/Key check karein'}`;
+        cloudStatusMsg = `❌ Save Error: ${err.message || 'Naya SQL run karein'}`;
         if (!silent) openSettingsSheet('data');
       }
     }
@@ -443,48 +491,194 @@
         return;
       }
       cloudStatusType = 'busy';
-      cloudStatusMsg = 'Supabase se data laya ja raha hai...';
+      cloudStatusMsg = 'Sabhi tables se data laya ja raha hai...';
       openSettingsSheet('data');
-      try {
-        const res = await fetch(`${cfg.url}/rest/v1/khetihisab_backups?sync_id=eq.${encodeURIComponent(cfg.syncId)}&select=data,updated_at&limit=1`, {
-          method: 'GET',
-          headers: {
-            'apikey': cfg.key,
-            'Authorization': `Bearer ${cfg.key}`
-          }
-        });
+      const headers = { 'apikey': cfg.key, 'Authorization': `Bearer ${cfg.key}` };
+      const sid = encodeURIComponent(cfg.syncId);
+
+      async function fetchTable(table) {
+        const res = await fetch(`${cfg.url}/rest/v1/${table}?sync_id=eq.${sid}&select=*`, { method: 'GET', headers });
         if (!res.ok) {
           const errTxt = await res.text().catch(() => '');
-          throw new Error(errTxt || `HTTP ${res.status}`);
+          throw new Error(`${table}: ${errTxt || res.status}`);
         }
-        const rows = await res.json();
-        if (!Array.isArray(rows) || !rows.length || !rows[0].data) {
+        return await res.json();
+      }
+
+      try {
+        const [plotsR, catsR, partiesR, cropsR, expsR, paysR] = await Promise.all([
+          fetchTable('kh_plots'),
+          fetchTable('kh_categories'),
+          fetchTable('kh_parties'),
+          fetchTable('kh_crops'),
+          fetchTable('kh_expenses'),
+          fetchTable('kh_party_payments')
+        ]);
+
+        const totalRows = plotsR.length + cropsR.length + expsR.length + partiesR.length + paysR.length;
+        if (totalRows === 0) {
           cloudStatusType = 'err';
-          cloudStatusMsg = `⚠️ Sync ID "${cfg.syncId}" ke liye koi backup nahi mila.`;
+          cloudStatusMsg = `⚠️ Sync ID "${cfg.syncId}" ke liye tables mein koi row nahi mili.`;
           openSettingsSheet('data');
           return;
         }
-        pendingRestoreData = validateAndParseBackup(JSON.stringify(rows[0].data));
+
+        pendingRestoreData = {
+          plots: plotsR.map(r => ({ id: r.id, name: r.name, area: Number(r.area) || 0, unit: r.unit || 'Bigha', theme: r.theme || 'emerald' })),
+          categories: catsR.length ? ensureWarehouseSubCategory(catsR.map(r => ({ id: r.id, name: r.name, color: r.color, bg: r.bg, hidden: !!r.hidden, subs: r.subs || [] }))) : getDefaultCategories(),
+          parties: partiesR.map(r => ({ id: r.id, name: r.name, role: r.role || 'Anya', phone: r.phone || '', notes: r.notes || '' })),
+          crops: cropsR.map(r => ({
+            id: r.id, plotId: r.plot_id || null, stockSource: r.stock_source || 'khet',
+            name: r.name, season: r.season || '', area: Number(r.area) || 0,
+            sowingDate: r.sowing_date || '', harvestDate: r.harvest_date || '', finalDate: r.final_date || undefined,
+            layoutType: r.layout_type || 'Watta', layoutCount: Number(r.layout_count) || 0,
+            status: r.status || 'growing', storageType: r.storage_type || 'ghar',
+            storageLabel: r.storage_label || '', wh: r.wh || undefined,
+            openingCost: Number(r.opening_cost) || 0, totalQty: Number(r.total_qty) || 0,
+            soldQty: Number(r.sold_qty) || 0, qtyUnknown: !!r.qty_unknown,
+            estimatedQty: r.estimated_qty != null ? Number(r.estimated_qty) : null,
+            sales: Array.isArray(r.sales) ? r.sales : []
+          })),
+          expenses: expsR.map(r => ({
+            id: r.id, cropId: r.crop_id || '', catId: r.cat_id || '', subId: r.sub_id || '',
+            uom: r.uom || 'Lumpsum', qty: Number(r.qty) || 0, rate: Number(r.rate) || 0,
+            amount: Number(r.amount) || 0, status: r.status || 'paid', partyId: r.party_id || '',
+            date: r.date || TODAY, billNo: r.bill_no || '', note: r.note || '',
+            isWarehouseRent: !!r.is_warehouse_rent
+          })),
+          partyPayments: paysR.map(r => ({
+            id: r.id, partyId: r.party_id || '', amount: Number(r.amount) || 0,
+            date: r.date || TODAY, mode: r.mode || 'Cash', receiptNo: r.receipt_no || '', note: r.note || ''
+          }))
+        };
+
         cloudStatusType = 'ok';
-        cloudStatusMsg = `✅ Cloud Backup Mila (${rows[0].updated_at ? fmtDate(rows[0].updated_at.slice(0, 10)) : 'Ready'}). Neeche Confirm Restore dabayein!`;
-        showToast('Cloud backup mil gaya — Confirm Restore dabayein');
+        cloudStatusMsg = `✅ Mila: ${plotsR.length} Khet, ${cropsR.length} Fasal, ${expsR.length} Kharch, ${partiesR.length} Party. Neeche Confirm Restore dabayein!`;
+        showToast('Relational backup mil gaya — Confirm Restore dabayein');
         openSettingsSheet('data');
       } catch (err) {
         cloudStatusType = 'err';
-        cloudStatusMsg = `❌ Restore Error: ${err.message || 'Table/Key check karein'}`;
+        cloudStatusMsg = `❌ Restore Error: ${err.message || 'Naya SQL run karein'}`;
         openSettingsSheet('data');
       }
     }
 
     function copySupabaseSql() {
-      const sql = `create table if not exists public.khetihisab_backups (\n  sync_id text primary key,\n  data jsonb not null,\n  updated_at timestamptz default now()\n);\nalter table public.khetihisab_backups enable row level security;\ncreate policy "allow_anon_all" on public.khetihisab_backups for all using (true) with check (true);`;
+      const sql = `-- KhetiHisab Relational Tables (Har entry ki separate row)
+create table if not exists public.kh_plots (
+  sync_id text not null,
+  id text not null,
+  name text not null,
+  area numeric default 0,
+  unit text default 'Bigha',
+  theme text default 'emerald',
+  updated_at timestamptz default now(),
+  primary key (sync_id, id)
+);
+
+create table if not exists public.kh_categories (
+  sync_id text not null,
+  id text not null,
+  name text not null,
+  color text default '#059669',
+  bg text default '#D1FAE5',
+  hidden boolean default false,
+  subs jsonb default '[]'::jsonb,
+  updated_at timestamptz default now(),
+  primary key (sync_id, id)
+);
+
+create table if not exists public.kh_parties (
+  sync_id text not null,
+  id text not null,
+  name text not null,
+  role text default 'Anya',
+  phone text default '',
+  notes text default '',
+  updated_at timestamptz default now(),
+  primary key (sync_id, id)
+);
+
+create table if not exists public.kh_crops (
+  sync_id text not null,
+  id text not null,
+  plot_id text,
+  stock_source text default 'khet',
+  name text not null,
+  season text default '',
+  area numeric default 0,
+  sowing_date text default '',
+  harvest_date text default '',
+  final_date text default '',
+  layout_type text default 'Watta',
+  layout_count numeric default 0,
+  status text default 'growing',
+  storage_type text default 'ghar',
+  storage_label text default '',
+  wh jsonb,
+  opening_cost numeric default 0,
+  total_qty numeric default 0,
+  sold_qty numeric default 0,
+  qty_unknown boolean default false,
+  estimated_qty numeric,
+  sales jsonb default '[]'::jsonb,
+  updated_at timestamptz default now(),
+  primary key (sync_id, id)
+);
+
+create table if not exists public.kh_expenses (
+  sync_id text not null,
+  id text not null,
+  crop_id text default '',
+  cat_id text default '',
+  sub_id text default '',
+  uom text default 'Lumpsum',
+  qty numeric default 0,
+  rate numeric default 0,
+  amount numeric default 0,
+  status text default 'paid',
+  party_id text default '',
+  date text default '',
+  bill_no text default '',
+  note text default '',
+  is_warehouse_rent boolean default false,
+  updated_at timestamptz default now(),
+  primary key (sync_id, id)
+);
+
+create table if not exists public.kh_party_payments (
+  sync_id text not null,
+  id text not null,
+  party_id text default '',
+  amount numeric default 0,
+  date text default '',
+  mode text default 'Cash',
+  receipt_no text default '',
+  note text default '',
+  updated_at timestamptz default now(),
+  primary key (sync_id, id)
+);
+
+alter table public.kh_plots enable row level security;
+alter table public.kh_categories enable row level security;
+alter table public.kh_parties enable row level security;
+alter table public.kh_crops enable row level security;
+alter table public.kh_expenses enable row level security;
+alter table public.kh_party_payments enable row level security;
+
+create policy "allow_anon_all" on public.kh_plots for all using (true) with check (true);
+create policy "allow_anon_all" on public.kh_categories for all using (true) with check (true);
+create policy "allow_anon_all" on public.kh_parties for all using (true) with check (true);
+create policy "allow_anon_all" on public.kh_crops for all using (true) with check (true);
+create policy "allow_anon_all" on public.kh_expenses for all using (true) with check (true);
+create policy "allow_anon_all" on public.kh_party_payments for all using (true) with check (true);`;
       const ta = document.createElement('textarea');
       ta.value = sql;
       document.body.appendChild(ta);
       ta.select();
       document.execCommand('copy');
       document.body.removeChild(ta);
-      showToast('Supabase SQL copy ho gaya!');
+      showToast('6 Relational Tables ka SQL copy ho gaya!');
     }
     function areaToBigha(area, unit) {
       const val = parseFloat(area) || 0;
