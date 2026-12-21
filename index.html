@@ -360,15 +360,20 @@
     function getSupabaseCfg() {
       try {
         const raw = localStorage.getItem(SUPABASE_CFG_STORAGE);
-        return raw ? JSON.parse(raw) : { url: '', key: '', syncId: '', auto: true };
+        const cfg = raw ? JSON.parse(raw) : { url: '', key: '', syncId: '', auto: true };
+        if (cfg.url) {
+          cfg.url = String(cfg.url).trim().replace(/\/+$/, '').replace(/\/rest\/v1\/?.*$/i, '').replace(/\/+$/, '');
+          if (cfg.url && !/^https?:\/\//i.test(cfg.url)) cfg.url = 'https://' + cfg.url;
+        }
+        return cfg;
       } catch (e) {
         return { url: '', key: '', syncId: '', auto: true };
       }
     }
 
     function saveSupabaseCfgFromUI() {
-      let url = (document.getElementById('sb-url-input')?.value || '').trim().replace(/\/+$/, '');
-      url = url.replace(/\/rest\/v1\/?$/i, '');
+      let url = (document.getElementById('sb-url-input')?.value || '').trim();
+      url = url.replace(/\/+$/, '').replace(/\/rest\/v1\/?.*$/i, '').replace(/\/+$/, '');
       if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url;
       const key = (document.getElementById('sb-key-input')?.value || '').trim();
       const syncId = (document.getElementById('sb-syncid-input')?.value || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
@@ -499,7 +504,9 @@
 );
 alter table public.khetihisab_backups enable row level security;
 drop policy if exists "allow_anon_all" on public.khetihisab_backups;
-create policy "allow_anon_all" on public.khetihisab_backups for all using (true) with check (true);`;
+create policy "allow_anon_all" on public.khetihisab_backups for all using (true) with check (true);
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on table public.khetihisab_backups to anon, authenticated;`;
       const ta = document.createElement('textarea');
       ta.value = sql;
       document.body.appendChild(ta);
